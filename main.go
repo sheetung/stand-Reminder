@@ -48,6 +48,7 @@ func main() {
 	}
 
 	go application.Run()
+	go application.ConsumeEvents()
 
 	server := &http.Server{Addr: webAddress, Handler: webui.NewServer(application).Handler()}
 	go func() {

@@ -10,6 +10,7 @@ import (
 	"stand-reminder/internal/notify"
 	"stand-reminder/internal/reminder"
 	"stand-reminder/internal/stats"
+	"stand-reminder/internal/tracker"
 	"stand-reminder/internal/version"
 )
 
@@ -50,12 +51,26 @@ type App struct {
 	detector   activity.Detector
 	notifier   *notify.WindowsNotifier
 	store      *stats.Store
+	appStore   *stats.AppStore
 	engine     *reminder.Engine
+	fusion     *activity.Fusion
+	tracker    *tracker.Tracker
+	pump       *activity.Pump
+	events     <-chan activity.Event
 	locale     string
 	state      Snapshot
 	paused     bool
 	breakUntil time.Time
 	updateInfo version.UpdateInfo // Latest version information
+
+	// Multi-source activity state, updated by the pump and the poll loop.
+	snapshotMu  sync.Mutex
+	fg          activity.ForegroundInfo
+	fgAt        time.Time
+	screenOn    bool
+	screenKnown bool
+	sysSleep    bool
+	sysLocked   bool
 }
 
 func New(dbPath string, currentVersion string) (*App, error) {
@@ -93,6 +108,7 @@ func New(dbPath string, currentVersion string) (*App, error) {
 	}
 	app.rebuildLocked(cfg)
 	app.resetStateLocked(string(reminder.StateIdle))
+	app.initActivityTracking()
 
 	// Initialize version info (async check for updates)
 	go func() {
@@ -109,6 +125,104 @@ func New(dbPath string, currentVersion string) (*App, error) {
 	return app, nil
 }
 
+// initActivityTracking starts the Windows event pump and the application
+// tracker. Failures degrade to the classic input-only behavior.
+func (a *App) initActivityTracking() {
+	a.appStore = stats.NewAppStore(a.store)
+	a.tracker = tracker.NewTracker(func(sessions []tracker.Session) {
+		for _, s := range sessions {
+			for _, part := range tracker.SplitAcrossDays(s) {
+				a.appStore.Record(s.AppKey, s.Name, s.ExePath, s.PID, part.Start, part.End, string(part.Type))
+			}
+		}
+	})
+	a.tracker.SetExcludedApps(stats.NormalizeExcludedApps(a.cfg.ExcludedApps))
+
+	fusionCfg := activity.FusionConfig{
+		IdleThreshold:        time.Duration(a.cfg.IdleThresholdSeconds) * time.Second,
+		MediaCompensation:    a.cfg.MediaCompensation,
+		MediaCompensationCap: time.Duration(a.cfg.MediaCompensationCapMinutes) * time.Minute,
+	}
+	a.fusion = activity.NewFusion(fusionCfg)
+
+	pump, err := activity.StartPump(64)
+	if err != nil {
+		log.Printf("activity pump unavailable, falling back to polling only: %v", err)
+		a.pump = nil
+		a.events = nil
+		return
+	}
+	a.pump = pump
+	a.events = pump.Events()
+}
+
+// consumeEvents processes pump events until stopped. Runs on its own
+// goroutine; the poll loop reads the resulting state through snapshotMu.
+func (a *App) consumeEvents() {
+	if a.events == nil {
+		return
+	}
+	for ev := range a.events {
+		a.snapshotMu.Lock()
+		switch ev.Kind {
+		case activity.KindForeground:
+			a.fg = ev.Foreground
+			a.fgAt = time.Unix(0, ev.At)
+			if a.tracker != nil && a.cfg.AppTrackingEnabled {
+				a.tracker.OnForeground(ev.Foreground, a.fgAt, a.lastInputTime())
+			}
+		case activity.KindSuspend:
+			a.sysSleep = true
+			if a.tracker != nil {
+				a.tracker.OnSystemEvent(time.Unix(0, ev.At))
+			}
+		case activity.KindResume:
+			a.sysSleep = false
+			// Re-detect the foreground after waking; no event fires on its own.
+			if info, ok := activity.ReadForeground(); ok {
+				a.fg = info
+				a.fgAt = time.Unix(0, ev.At)
+			}
+		case activity.KindLock, activity.KindLogoff:
+			a.sysLocked = ev.Kind == activity.KindLock
+			if a.tracker != nil {
+				a.tracker.OnSystemEvent(time.Unix(0, ev.At))
+			}
+		case activity.KindUnlock:
+			a.sysLocked = false
+		case activity.KindMonitor:
+			a.screenKnown = true
+			a.screenOn = ev.PowerSetting == activity.MonitorOn
+		case activity.KindEndSession:
+			if a.tracker != nil {
+				a.tracker.OnSystemEvent(time.Unix(0, ev.At))
+				a.flushAppStore()
+			}
+		}
+		a.snapshotMu.Unlock()
+	}
+}
+
+// lastInputTime reconstructs the wall-clock time of the last input from the
+// current idle duration. Best effort: failures read as "now".
+func (a *App) lastInputTime() time.Time {
+	idle, err := a.detector.IdleDuration()
+	if err != nil {
+		return time.Now()
+	}
+	return time.Now().Add(-idle)
+}
+
+// flushAppStore writes pending application sessions to SQLite.
+func (a *App) flushAppStore() {
+	if a.appStore == nil {
+		return
+	}
+	if err := a.appStore.Flush(); err != nil {
+		log.Printf("app store flush: %v", err)
+	}
+}
+
 func (a *App) SetControlCenterURL(url string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -121,20 +235,55 @@ func (a *App) Stats(rangeKey string) (stats.Summary, error) {
 
 func (a *App) Shutdown() {
 	log.Println("app shutting down...")
+	// Close and deliver the open application session, then stop the pump.
+	if a.tracker != nil {
+		a.tracker.Flush(time.Now())
+	}
+	a.flushAppStore()
+	if a.pump != nil {
+		a.pump.Stop()
+	}
 	if err := a.store.Close(); err != nil {
 		log.Printf("store close: %v", err)
 	}
 }
 
 func (a *App) Run() {
+	var lastTick time.Time
+	var lastFlush time.Time
 	for {
+		now := time.Now()
 		a.mu.Lock()
 		interval := time.Duration(a.cfg.CheckIntervalSeconds) * time.Second
+		// Snapshot the engine under the lock and call it outside: taking the
+		// lock around Update would serialize with Pause/UpdateConfig, and
+		// using the field directly after unlocking would race a rebuild.
 		engine := a.engine
 		cfg := a.cfg
 		paused := a.paused
 		breakUntil := a.breakUntil
-		now := time.Now()
+		// Measured time since the previous tick keeps accumulation honest when
+		// ticks run late; a gap larger than one interval (sleep, stall) counts
+		// at most one interval — suspend time is handled by resume events.
+		elapsed := interval
+		if !lastTick.IsZero() {
+			if since := now.Sub(lastTick); since > 0 && since < interval {
+				elapsed = since
+			} else if since >= interval {
+				elapsed = interval
+			}
+		}
+		lastTick = now
+		a.mu.Unlock()
+
+		// Batched persistence of application sessions, independent of the
+		// reminder loop's pauses and breaks.
+		if lastFlush.IsZero() {
+			lastFlush = now
+		} else if now.Sub(lastFlush) >= stats.FlushInterval {
+			lastFlush = now
+			a.flushAppStore()
+		}
 
 		if !breakUntil.IsZero() {
 			if now.Before(breakUntil) {
@@ -173,7 +322,6 @@ func (a *App) Run() {
 			time.Sleep(interval)
 			continue
 		}
-		a.mu.Unlock()
 
 		idle, err := a.detector.IdleDuration()
 		if err != nil {
@@ -182,7 +330,49 @@ func (a *App) Run() {
 			continue
 		}
 
-		result := engine.Update(idle)
+		// Multi-source fusion: combine input idle with pump state and the
+		// foreground application. Pump failures degrade gracefully — the
+		// snapshot then reflects input-only evidence.
+		a.snapshotMu.Lock()
+		snap := activity.ActivitySnapshot{
+			Timestamp:       now,
+			IdleDuration:    idle,
+			InputValid:      true,
+			ForegroundApp:   a.fg.AppKey(),
+			ForegroundPID:   a.fg.PID,
+			ForegroundHWND:  a.fg.HWND,
+			ExecutablePath:  a.fg.Executable,
+			WindowTitle:     a.fg.Title,
+			WindowMinimized: a.fg.Minimized,
+			ScreenOn:        !a.screenKnown || a.screenOn,
+			ScreenKnown:     a.screenKnown,
+			SessionLocked:   a.sysLocked,
+			SystemSleep:     a.sysSleep,
+		}
+		state := a.fusion.Classify(snap, now)
+		a.snapshotMu.Unlock()
+
+		// Poll fallback: when no pump is running, re-read the foreground
+		// window each tick so app tracking still works.
+		if a.pump == nil && cfg.AppTrackingEnabled && !a.sysSleep && !a.sysLocked {
+			if info, ok := activity.ReadForeground(); ok && info.AppKey() != "" {
+				a.snapshotMu.Lock()
+				if info.AppKey() != a.fg.AppKey() || a.fg.HWND == 0 {
+					a.fg = info
+					a.fgAt = now
+					a.tracker.OnForeground(info, now, now.Add(-idle))
+				}
+				a.snapshotMu.Unlock()
+			}
+		}
+
+		// Feed the tracker the current state each tick; it decides when a
+		// session ends (lock, suspend, away) and reclassifies (passive use).
+		if a.tracker != nil && cfg.AppTrackingEnabled {
+			a.tracker.OnTick(state, now, now.Add(-idle))
+		}
+
+		result := engine.Update(idle, elapsed)
 
 		a.mu.Lock()
 		a.state.Status = string(result.State)
@@ -192,7 +382,7 @@ func (a *App) Run() {
 		a.state.IdleSeconds = int64(idle / time.Second)
 		a.state.AccumulatedSeconds = int64(result.Accumulated / time.Second)
 		if result.State == reminder.StateIdle || result.State == reminder.StateIdleReset {
-			a.state.IdleAccumulatedSeconds += int64(interval / time.Second)
+			a.state.IdleAccumulatedSeconds += int64(elapsed / time.Second)
 		}
 		a.state.RemainingSeconds = int64(result.Remaining / time.Second)
 		a.state.UpdatedAt = now.Format(time.RFC3339)
@@ -202,13 +392,16 @@ func (a *App) Run() {
 		}
 		a.mu.Unlock()
 
-		switch result.State {
-		case reminder.StateActive:
-			if err := a.store.AddDuration(now, stats.CategoryWork, interval); err != nil {
+		// Statistics follow the engine's attribution rather than the state
+		// name alone: reminder-triggered stretches count as work, and idle
+		// reset stretches count as idle.
+		if result.Worked > 0 {
+			if err := a.store.AddDuration(now, stats.CategoryWork, result.Worked); err != nil {
 				log.Printf("failed to update active stats: %v", err)
 			}
-		case reminder.StatePaused, reminder.StateIdle, reminder.StateIdleReset:
-			if err := a.store.AddDuration(now, stats.CategoryIdle, interval); err != nil {
+		}
+		if result.Idled > 0 {
+			if err := a.store.AddDuration(now, stats.CategoryIdle, result.Idled); err != nil {
 				log.Printf("failed to update idle stats: %v", err)
 			}
 		}
@@ -307,7 +500,21 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	a.breakUntil = time.Time{}
 	a.rebuildLocked(cfg)
 	a.resetStateLocked(string(reminder.StateIdle))
-	log.Printf("config updated: remind_after=%dm idle_reset=%dm check_interval=%ds", cfg.RemindAfterMinutes, cfg.IdleResetMinutes, cfg.CheckIntervalSeconds)
+
+	// Keep the fusion thresholds and tracker in step with the new settings.
+	if a.fusion != nil {
+		a.fusion.SetConfig(activity.FusionConfig{
+			IdleThreshold:        time.Duration(cfg.IdleThresholdSeconds) * time.Second,
+			MediaCompensation:    cfg.MediaCompensation,
+			MediaCompensationCap: time.Duration(cfg.MediaCompensationCapMinutes) * time.Minute,
+		})
+	}
+	if a.tracker != nil {
+		a.tracker.SetExcludedApps(stats.NormalizeExcludedApps(cfg.ExcludedApps))
+		a.tracker.SetTracking(cfg.AppTrackingEnabled)
+	}
+
+	log.Printf("config updated: remind_after=%dm idle_reset=%dm check_interval=%ds detection_mode=%s", cfg.RemindAfterMinutes, cfg.IdleResetMinutes, cfg.CheckIntervalSeconds, cfg.DetectionMode)
 	return nil
 }
 
@@ -433,4 +640,10 @@ func (a *App) rebuildLocked(cfg config.Config) {
 	a.state.NotificationMessage = cfg.NotificationMessage
 	a.state.Locale = a.locale
 a.notifier.SetLocale(a.locale)
+}
+
+// ConsumeEvents starts the pump-event consumer goroutine. Public because
+// main.go runs it alongside Run.
+func (a *App) ConsumeEvents() {
+	a.consumeEvents()
 }

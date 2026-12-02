@@ -115,12 +115,17 @@ func Open(dbPath string) (*Store, config.Config, error) {
 		_ = db.Close()
 		return nil, config.Config{}, err
 	}
+	if err := store.migrate(); err != nil {
+		_ = db.Close()
+		return nil, config.Config{}, err
+	}
 
 	cfg, err := store.LoadConfig()
 	if err != nil {
 		_ = db.Close()
 		return nil, config.Config{}, err
 	}
+	store.loadExtendedSettings(&cfg)
 
 	return store, cfg, nil
 }
@@ -215,6 +220,7 @@ func (s *Store) LoadConfig() (config.Config, error) {
 	if err := cfg.Validate(); err != nil {
 		return config.Config{}, err
 	}
+	s.loadExtendedSettings(&cfg)
 
 	return cfg, nil
 }
