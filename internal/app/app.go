@@ -2,6 +2,7 @@ package app
 
 import (
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -223,6 +224,25 @@ func (a *App) flushAppStore() {
 	}
 }
 
+// fusionIdle is the input-silence threshold at which audio evidence starts
+// being consulted.
+func fusionIdle(cfg config.Config) time.Duration {
+	if cfg.IdleThresholdSeconds > 0 {
+		return time.Duration(cfg.IdleThresholdSeconds) * time.Second
+	}
+	return time.Duration(config.Default().IdleThresholdSeconds) * time.Second
+}
+
+// baseName lower-cases an executable path's base name into an app key.
+func baseName(path string) string {
+	for i := len(path) - 1; i >= 0; i-- {
+		if path[i] == '\\' || path[i] == '/' {
+			return strings.ToLower(path[i+1:])
+		}
+	}
+	return strings.ToLower(path)
+}
+
 func (a *App) SetControlCenterURL(url string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -351,6 +371,24 @@ func (a *App) Run() {
 		}
 		state := a.fusion.Classify(snap, now)
 		a.snapshotMu.Unlock()
+
+		// Optional audio source: an active render session of the foreground
+		// app is the passive-use evidence for video/calls/games. Queried only
+		// when input has gone quiet and media compensation is on, so an
+		// ordinary active stretch never pays for the COM walk.
+		if cfg.AudioDetectionEnabled && cfg.MediaCompensation && idle >= fusionIdle(cfg) {
+			audio := activity.ReadAudioActivity()
+			if audio.Active {
+				a.snapshotMu.Lock()
+				snap.AudioActive = true
+				snap.MediaPlaying = true
+				if audio.SourceExe != "" {
+					snap.MediaApp = baseName(audio.SourceExe)
+				}
+				state = a.fusion.Classify(snap, now)
+				a.snapshotMu.Unlock()
+			}
+		}
 
 		// Poll fallback: when no pump is running, re-read the foreground
 		// window each tick so app tracking still works.

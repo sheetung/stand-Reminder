@@ -53,18 +53,12 @@ type wndClass struct {
 
 // monitorPowerGUID is GUID_MONITOR_POWER_ON
 // {0E7BDDF8-2E75-46BA-9BC4-07DA0DDB0135} in little-endian GUID layout.
+// The guid type is declared in audio_windows.go.
 var monitorPowerGUID = guid{
 	Data1: 0x0E7BDDF8,
 	Data2: 0x2E75,
 	Data3: 0x46BA,
 	Data4: [8]byte{0x9B, 0xC4, 0x07, 0xDA, 0x0D, 0xDB, 0x01, 0x35},
-}
-
-type guid struct {
-	Data1 uint32
-	Data2 uint16
-	Data3 uint16
-	Data4 [8]byte
 }
 
 // powerBroadcastSetting mirrors POWERBROADCAST_SETTING.
