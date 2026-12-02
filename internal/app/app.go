@@ -410,7 +410,18 @@ func (a *App) Run() {
 			a.tracker.OnTick(state, now, now.Add(-idle))
 		}
 
-		result := engine.Update(idle, elapsed)
+		// The detection mode turns the fused snapshot into engine input:
+		// classic passes raw input idle through, smart lets passive use
+		// cover silence, lenient counts any witnessed session.
+		mode := reminder.NormalizeMode(cfg.DetectionMode)
+		presence := reminder.DetectPresence(mode, snap, state, fusionIdle(cfg))
+		result := engine.Update(presence.EffectiveIdle, elapsed)
+		if presence.Present {
+			// Present-but-idle: the engine saw a pause threshold but the
+			// fused evidence says the user is still here. Keep accumulating
+			// by treating the tick as active work.
+			result = engine.Update(0, elapsed)
+		}
 
 		a.mu.Lock()
 		a.state.Status = string(result.State)
