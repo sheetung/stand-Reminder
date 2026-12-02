@@ -571,6 +571,124 @@
     }
 
   }
+
+  /* Application usage panel */
+  .app-usage-list {
+    display: grid;
+    gap: 14px;
+    margin-top: 8px;
+  }
+
+  .app-usage-row {
+    display: grid;
+    gap: 4px;
+  }
+
+  .app-usage-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .app-name {
+    font-weight: 600;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-time {
+    color: var(--accent-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-usage-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--soft);
+    overflow: hidden;
+  }
+
+  .app-usage-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  }
+
+  .app-usage-detail {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .timeline-title {
+    margin: 20px 0 10px;
+    font-size: 15px;
+  }
+
+  .app-timeline {
+    display: grid;
+    gap: 6px;
+  }
+
+  .timeline-row {
+    display: grid;
+    grid-template-columns: 130px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(17, 24, 39, 0.03);
+  }
+
+  .timeline-time {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .timeline-app {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .timeline-type {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .timeline-type.interactive {
+    background: rgba(25, 118, 210, 0.12);
+    color: var(--accent-strong);
+  }
+
+  .timeline-type.passive {
+    background: rgba(19, 121, 91, 0.12);
+    color: var(--good);
+  }
+
+  .settings-section {
+    margin: 18px 0 8px;
+    font-size: 15px;
+    color: var(--ink);
+  }
+
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-direction: row;
+  }
+
+  .checkbox-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
 </style>
 </head>
 <body>
@@ -643,6 +761,18 @@
         <div id="statsDays" class="stats-chart"></div>
       </article>
 
+      <article class="panel" id="appUsagePanel">
+        <div class="stats-header">
+          <div>
+            <h2 data-i18n="appUsageTitle"></h2>
+            <p class="hint" data-i18n="appUsageHint"></p>
+          </div>
+        </div>
+        <div id="appUsageList" class="app-usage-list"></div>
+        <h3 class="timeline-title" data-i18n="timelineTitle"></h3>
+        <div id="appTimeline" class="app-timeline"></div>
+      </article>
+
       <article class="panel">
         <h2 data-i18n="settingsTitle"></h2>
         <p class="hint" data-i18n="settingsHint"></p>
@@ -671,6 +801,51 @@
             <span data-i18n="labelMessage"></span>
             <textarea id="notificationMessage" required></textarea>
           </label>
+          <h3 class="settings-section" data-i18n="activitySettingsTitle"></h3>
+          <div class="field-grid">
+            <label>
+              <span data-i18n="labelDetectionMode"></span>
+              <select id="detectionMode">
+                <option value="classic" data-i18n="modeClassic"></option>
+                <option value="smart" data-i18n="modeSmart"></option>
+                <option value="lenient" data-i18n="modeLenient"></option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="labelIdleThreshold"></span>
+              <input id="idleThresholdSeconds" type="number" min="0" required />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="checkbox-label">
+              <input id="appTrackingEnabled" type="checkbox" />
+              <span data-i18n="labelAppTracking"></span>
+            </label>
+            <label class="checkbox-label">
+              <input id="audioDetectionEnabled" type="checkbox" />
+              <span data-i18n="labelAudioDetection"></span>
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="checkbox-label">
+              <input id="mediaCompensation" type="checkbox" />
+              <span data-i18n="labelMediaCompensation"></span>
+            </label>
+            <label>
+              <span data-i18n="labelMediaCap"></span>
+              <input id="mediaCompensationCapMinutes" type="number" min="1" max="480" required />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label>
+              <span data-i18n="labelExcludedApps"></span>
+              <input id="excludedApps" type="text" placeholder="spotify.exe, steam.exe" />
+            </label>
+            <label>
+              <span data-i18n="labelRetentionDays"></span>
+              <input id="dataRetentionDays" type="number" min="0" required />
+            </label>
+          </div>
           <div class="actions">
             <button class="primary" type="submit" data-i18n="btnSave"></button>
             <button class="secondary" type="button" id="testButton" data-i18n="btnTest"></button>
@@ -719,6 +894,17 @@
       check_interval_seconds: document.getElementById('checkIntervalSeconds'),
       notification_title: document.getElementById('notificationTitle'),
       notification_message: document.getElementById('notificationMessage'),
+      detection_mode: document.getElementById('detectionMode'),
+      idle_threshold_seconds: document.getElementById('idleThresholdSeconds'),
+      media_compensation_cap_minutes: document.getElementById('mediaCompensationCapMinutes'),
+      excluded_apps: document.getElementById('excludedApps'),
+      data_retention_days: document.getElementById('dataRetentionDays'),
+    };
+    const checkboxes = {
+      media_compensation: document.getElementById('mediaCompensation'),
+      app_tracking_enabled: document.getElementById('appTrackingEnabled'),
+      audio_detection_enabled: document.getElementById('audioDetectionEnabled'),
+      record_window_titles: document.getElementById('recordWindowTitles'),
     };
 
     function t(key) {
@@ -823,6 +1009,14 @@
       fields.check_interval_seconds.value = data.check_interval_seconds;
       fields.notification_title.value = data.notification_title;
       fields.notification_message.value = data.notification_message;
+      if (fields.detection_mode) fields.detection_mode.value = data.detection_mode || 'classic';
+      if (fields.idle_threshold_seconds) fields.idle_threshold_seconds.value = data.idle_threshold_seconds ?? 60;
+      if (fields.media_compensation_cap_minutes) fields.media_compensation_cap_minutes.value = data.media_compensation_cap_minutes ?? 120;
+      if (fields.excluded_apps) fields.excluded_apps.value = data.excluded_apps || '';
+      if (fields.data_retention_days) fields.data_retention_days.value = data.data_retention_days ?? 90;
+      for (const [key, box] of Object.entries(checkboxes)) {
+        if (box) box.checked = Boolean(data[key]);
+      }
       formDirty = false;
     }
 
@@ -1272,6 +1466,77 @@
       renderStats(data);
     }
 
+    function formatSeconds(total) {
+      if (!total || total <= 0) return '0m';
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    }
+
+    async function refreshAppUsage() {
+      const list = document.getElementById('appUsageList');
+      const timeline = document.getElementById('appTimeline');
+      if (!list) return;
+
+      try {
+        const [usageRes, timelineRes] = await Promise.all([
+          fetch('/api/app-usage'),
+          fetch('/api/app-timeline'),
+        ]);
+        const usage = await usageRes.json();
+        const events = timelineRes.ok ? await timelineRes.json() : [];
+
+        list.innerHTML = '';
+        if (!Array.isArray(usage) || usage.length === 0) {
+          list.innerHTML = `<p class="hint">${t('appUsageEmpty')}</p>`;
+        } else {
+          const maxSeconds = Math.max(...usage.map((u) => u.foreground_seconds), 1);
+          for (const u of usage.slice(0, 10)) {
+            const row = document.createElement('div');
+            row.className = 'app-usage-row';
+            const barWidth = Math.max(4, Math.round((u.foreground_seconds / maxSeconds) * 100));
+            row.innerHTML = `
+              <div class="app-usage-meta">
+                <span class="app-name">${escapeHtml(u.name || u.app_key)}</span>
+                <span class="app-time">${formatSeconds(u.foreground_seconds)}</span>
+              </div>
+              <div class="app-usage-bar"><div class="app-usage-fill" style="width:${barWidth}%"></div></div>
+              <div class="app-usage-detail">${t('appInteractive')}: ${formatSeconds(u.interactive_seconds)} · ${t('appPassive')}: ${formatSeconds(u.passive_seconds)} · ${t('appSessions')}: ${u.sessions}</div>
+            `;
+            list.appendChild(row);
+          }
+        }
+
+        timeline.innerHTML = '';
+        if (!Array.isArray(events) || events.length === 0) {
+          timeline.innerHTML = `<p class="hint">${t('timelineEmpty')}</p>`;
+        } else {
+          for (const e of events) {
+            const row = document.createElement('div');
+            row.className = 'timeline-row';
+            const passive = e.type === 'foreground_passive';
+            row.innerHTML = `
+              <span class="timeline-time">${e.start} – ${e.end}</span>
+              <span class="timeline-app">${escapeHtml(e.name || e.app_key)}</span>
+              <span class="timeline-type ${passive ? 'passive' : 'interactive'}">${passive ? t('timelinePassive') : t('timelineInteractive')}</span>
+            `;
+            timeline.appendChild(row);
+          }
+        }
+      } catch (error) {
+        // App tracking may be disabled or never populated; the panel degrades
+        // to an empty hint rather than breaking the rest of the page.
+        list.innerHTML = `<p class="hint">${t('appUsageEmpty')}</p>`;
+        if (timeline) timeline.innerHTML = '';
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = String(text ?? '');
+      return div.innerHTML;
+    }
+
     async function saveConfig() {
       setMessage(t('msgSaving'));
       const payload = {
@@ -1280,7 +1545,15 @@
         check_interval_seconds: Number(fields.check_interval_seconds.value),
         notification_title: fields.notification_title.value.trim(),
         notification_message: fields.notification_message.value.trim(),
+        detection_mode: fields.detection_mode.value,
+        idle_threshold_seconds: Number(fields.idle_threshold_seconds.value),
+        media_compensation_cap_minutes: Number(fields.media_compensation_cap_minutes.value),
+        excluded_apps: fields.excluded_apps.value.trim(),
+        data_retention_days: Number(fields.data_retention_days.value),
       };
+      for (const [key, box] of Object.entries(checkboxes)) {
+        if (box) payload[key] = box.checked;
+      }
 
       const response = await fetch('/api/config', {
         method: 'POST',
@@ -1383,6 +1656,8 @@
       setInterval(() => refresh().catch(() => {}), 2000);
       setInterval(updateBreakTimer, 1000);
       setInterval(() => refreshStats().catch(() => {}), 60000);
+      setInterval(() => refreshAppUsage().catch(() => {}), 30000);
+      await refreshAppUsage().catch(() => {});
     }
 
     boot().catch((error) => setMessage(error.message || t('msgStatsFailed'), 'error'));

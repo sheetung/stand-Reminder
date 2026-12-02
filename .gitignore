@@ -3,7 +3,7 @@
 .gopath/
 .codex/
 release/
-stand-reminder.exe
+stand-reminder*.exe
 dist/
 config.json
 stats.json

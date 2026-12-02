@@ -10,6 +10,7 @@ import (
 	appassets "stand-reminder/assets"
 	"stand-reminder/internal/app"
 	"stand-reminder/internal/config"
+	"stand-reminder/internal/stats"
 )
 
 //go:embed index.html 2048.css 2048.js locales/*.json
@@ -41,6 +42,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/status", s.handleStatus)
 	mux.HandleFunc("/api/locale", s.handleLocalePreference)
 	mux.HandleFunc("/api/stats", s.handleStats)
+	mux.HandleFunc("/api/app-usage", s.handleAppUsage)
+	mux.HandleFunc("/api/app-timeline", s.handleAppTimeline)
 	mux.HandleFunc("/api/config", s.handleConfig)
 	mux.HandleFunc("/api/test-notification", s.handleTestNotification)
 	mux.HandleFunc("/api/action", s.handleAction)
@@ -166,6 +169,40 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, summary)
+}
+
+func (s *Server) handleAppUsage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	usage, err := s.app.AppUsage()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if usage == nil {
+		usage = []stats.AppUsage{}
+	}
+	writeJSON(w, http.StatusOK, usage)
+}
+
+func (s *Server) handleAppTimeline(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	timeline, err := s.app.AppTimeline()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if timeline == nil {
+		timeline = []stats.TimelineEntry{}
+	}
+	writeJSON(w, http.StatusOK, timeline)
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {

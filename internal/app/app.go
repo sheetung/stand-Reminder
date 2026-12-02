@@ -36,6 +36,15 @@ type Snapshot struct {
 	RemindAfterMinutes     int    `json:"remind_after_minutes"`
 	IdleResetMinutes       int    `json:"idle_reset_minutes"`
 	CheckIntervalSeconds   int    `json:"check_interval_seconds"`
+	DetectionMode          string `json:"detection_mode"`
+	IdleThresholdSeconds   int    `json:"idle_threshold_seconds"`
+	MediaCompensation      bool   `json:"media_compensation"`
+	MediaCompensationCapMinutes int `json:"media_compensation_cap_minutes"`
+	AppTrackingEnabled     bool   `json:"app_tracking_enabled"`
+	AudioDetectionEnabled  bool   `json:"audio_detection_enabled"`
+	ExcludedApps           string `json:"excluded_apps"`
+	DataRetentionDays      int    `json:"data_retention_days"`
+	RecordWindowTitles     bool   `json:"record_window_titles"`
 	NotificationTitle      string `json:"notification_title"`
 	NotificationMessage    string `json:"notification_message"`
 	NotificationError      string `json:"notification_error"`
@@ -233,6 +242,28 @@ func fusionIdle(cfg config.Config) time.Duration {
 	return time.Duration(config.Default().IdleThresholdSeconds) * time.Second
 }
 
+// mergeConfigDefaults fills unset (zero) fields of incoming with the
+// current values. The classic settings always arrive explicitly; the
+// activity-tracking settings are new and older clients omit them.
+func mergeConfigDefaults(current, incoming config.Config) config.Config {
+	if incoming.DetectionMode == "" {
+		incoming.DetectionMode = current.DetectionMode
+	}
+	if incoming.IdleThresholdSeconds == 0 {
+		incoming.IdleThresholdSeconds = current.IdleThresholdSeconds
+	}
+	if incoming.MediaCompensationCapMinutes == 0 {
+		incoming.MediaCompensationCapMinutes = current.MediaCompensationCapMinutes
+	}
+	if incoming.DataRetentionDays == 0 {
+		incoming.DataRetentionDays = current.DataRetentionDays
+	}
+	if incoming.ExcludedApps == "" {
+		incoming.ExcludedApps = current.ExcludedApps
+	}
+	return incoming
+}
+
 // baseName lower-cases an executable path's base name into an app key.
 func baseName(path string) string {
 	for i := len(path) - 1; i >= 0; i-- {
@@ -251,6 +282,23 @@ func (a *App) SetControlCenterURL(url string) {
 
 func (a *App) Stats(rangeKey string) (stats.Summary, error) {
 	return a.store.Summary(rangeKey, time.Now())
+}
+
+// AppUsage returns per-application usage for today, sorted by foreground
+// time. Empty when tracking has never been enabled.
+func (a *App) AppUsage() ([]stats.AppUsage, error) {
+	if a.appStore == nil {
+		return nil, nil
+	}
+	return a.appStore.Usage(time.Now().Format("2006-01-02"))
+}
+
+// AppTimeline returns today's merged application activity timeline.
+func (a *App) AppTimeline() ([]stats.TimelineEntry, error) {
+	if a.appStore == nil {
+		return nil, nil
+	}
+	return a.appStore.Timeline(time.Now().Format("2006-01-02"), tracker.NoiseFloor)
 }
 
 func (a *App) Shutdown() {
@@ -538,6 +586,15 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
+
+	// Merge with the stored config so fields a client omits (zero values)
+	// keep their current setting instead of resetting to defaults. Old
+	// frontends and deeplink callers send only the classic five fields.
+	a.mu.RLock()
+	current := a.cfg
+	a.mu.RUnlock()
+	cfg = mergeConfigDefaults(current, cfg)
+
 	if err := a.store.SaveConfig(cfg); err != nil {
 		return err
 	}
@@ -685,6 +742,15 @@ func (a *App) rebuildLocked(cfg config.Config) {
 	a.state.RemindAfterMinutes = cfg.RemindAfterMinutes
 	a.state.IdleResetMinutes = cfg.IdleResetMinutes
 	a.state.CheckIntervalSeconds = cfg.CheckIntervalSeconds
+	a.state.DetectionMode = cfg.DetectionMode
+	a.state.IdleThresholdSeconds = cfg.IdleThresholdSeconds
+	a.state.MediaCompensation = cfg.MediaCompensation
+	a.state.MediaCompensationCapMinutes = cfg.MediaCompensationCapMinutes
+	a.state.AppTrackingEnabled = cfg.AppTrackingEnabled
+	a.state.AudioDetectionEnabled = cfg.AudioDetectionEnabled
+	a.state.ExcludedApps = cfg.ExcludedApps
+	a.state.DataRetentionDays = cfg.DataRetentionDays
+	a.state.RecordWindowTitles = cfg.RecordWindowTitles
 	a.state.NotificationTitle = cfg.NotificationTitle
 	a.state.NotificationMessage = cfg.NotificationMessage
 	a.state.Locale = a.locale
