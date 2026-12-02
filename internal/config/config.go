@@ -42,7 +42,7 @@ func Default() Config {
 		NotificationTitle:    "Stand Reminder",
 		NotificationMessage:  "You've been active for a while. Time to stand up and stretch.",
 
-		DetectionMode:            "classic",
+		DetectionMode:            "smart",
 		IdleThresholdSeconds:     60,
 		MediaCompensation:        true,
 		MediaCompensationCapMinutes: 120,

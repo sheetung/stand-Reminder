@@ -271,6 +271,39 @@ func (t *Tracker) KnownApps() map[string]string {
 	return out
 }
 
+// OpenSnapshot describes the currently open session, for the crash-recovery
+// heartbeat. Nil when nothing is open.
+type OpenSnapshot struct {
+	AppKey string
+	Name   string
+	Exe    string
+	PID    uint32
+	Start  time.Time
+	Type   SessionType
+}
+
+// OpenSession returns the open session as of `at`. The heartbeat persists
+// it so an abnormal exit loses at most one heartbeat interval.
+func (t *Tracker) OpenSession() *OpenSnapshot {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.open == nil {
+		return nil
+	}
+	typ := TypeForegroundInteractive
+	if t.open.passive {
+		typ = TypeForegroundPassive
+	}
+	return &OpenSnapshot{
+		AppKey: t.open.appKey,
+		Name:   t.open.name,
+		Exe:    t.open.exePath,
+		PID:    t.open.pid,
+		Start:  t.open.start,
+		Type:   typ,
+	}
+}
+
 // SplitAcrossDays cuts a session at local midnight boundaries so statistics
 // aggregate by date correctly.
 func SplitAcrossDays(s Session) []Session {

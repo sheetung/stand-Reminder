@@ -15,8 +15,8 @@ func TestMigrateFreshDB(t *testing.T) {
 	}
 	defer store.Close()
 
-	if cfg.DetectionMode != "classic" {
-		t.Fatalf("expected classic detection mode, got %q", cfg.DetectionMode)
+	if cfg.DetectionMode != "smart" {
+		t.Fatalf("expected smart detection mode by default, got %q", cfg.DetectionMode)
 	}
 	if !cfg.AppTrackingEnabled {
 		t.Fatal("expected app tracking enabled by default")

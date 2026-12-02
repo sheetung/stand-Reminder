@@ -7,6 +7,7 @@ package stats
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -348,6 +349,112 @@ func (a *AppStore) Prune(retentionDays int) error {
 		return fmt.Errorf("prune summaries: %w", err)
 	}
 	return nil
+}
+
+// OrphanedSession is a session left open by an abnormal exit, recovered
+// from the app_meta heartbeat at startup.
+type OrphanedSession struct {
+	AppKey     string
+	Name       string
+	Exe        string
+	PID        uint32
+	Start      time.Time
+	Heartbeat  time.Time // last witnessed activity; the session closes here
+	SessionTyp string
+}
+
+// SaveOpenSession persists the currently-open session as a crash-recovery
+// record. Called periodically from the tracker loop; an abnormal exit then
+// loses at most the heartbeat interval.
+func (a *AppStore) SaveOpenSession(s *OrphanedSession) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+
+	if s == nil {
+		_, err := a.store.db.Exec(`DELETE FROM app_meta WHERE key = 'open_session'`)
+		return err
+	}
+
+	payload, err := json.Marshal(map[string]any{
+		"app_key":     s.AppKey,
+		"name":        s.Name,
+		"exe":         s.Exe,
+		"pid":         s.PID,
+		"start":       formatTime(s.Start),
+		"heartbeat":   formatTime(s.Heartbeat),
+		"session_typ": s.SessionTyp,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal open session: %w", err)
+	}
+
+	_, err = a.store.db.Exec(`
+		INSERT INTO app_meta (key, value) VALUES ('open_session', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value
+	`, string(payload))
+	if err != nil {
+		return fmt.Errorf("save open session: %w", err)
+	}
+	return nil
+}
+
+// RecoverOpenSession reads and clears the crash-recovery record. The caller
+// decides what to do with it; clearing happens first so a crash during
+// recovery cannot double-count.
+func (a *AppStore) RecoverOpenSession() (*OrphanedSession, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+
+	var payload string
+	err := a.store.db.QueryRow(`SELECT value FROM app_meta WHERE key = 'open_session'`).Scan(&payload)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read open session: %w", err)
+	}
+
+	// Clear first: a crash mid-recovery then loses the record rather than
+	// re-billing the same time on the next start.
+	if _, err := a.store.db.Exec(`DELETE FROM app_meta WHERE key = 'open_session'`); err != nil {
+		return nil, fmt.Errorf("clear open session: %w", err)
+	}
+
+	var data struct {
+		AppKey     string `json:"app_key"`
+		Name       string `json:"name"`
+		Exe        string `json:"exe"`
+		PID        uint32 `json:"pid"`
+		Start      string `json:"start"`
+		Heartbeat  string `json:"heartbeat"`
+		SessionTyp string `json:"session_typ"`
+	}
+	if err := json.Unmarshal([]byte(payload), &data); err != nil {
+		return nil, fmt.Errorf("parse open session: %w", err)
+	}
+
+	start, err := parseTime(data.Start)
+	if err != nil {
+		return nil, fmt.Errorf("parse open session start: %w", err)
+	}
+	heartbeat, err := parseTime(data.Heartbeat)
+	if err != nil {
+		return nil, fmt.Errorf("parse open session heartbeat: %w", err)
+	}
+
+	return &OrphanedSession{
+		AppKey:     data.AppKey,
+		Name:       data.Name,
+		Exe:        data.Exe,
+		PID:        data.PID,
+		Start:      start,
+		Heartbeat:  heartbeat,
+		SessionTyp: data.SessionTyp,
+	}, nil
 }
 
 // NormalizeExcludedApps splits the comma-separated exclusion setting.

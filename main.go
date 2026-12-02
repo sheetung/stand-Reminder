@@ -41,6 +41,12 @@ func main() {
 	}
 	appDir := filepath.Join(configDir, "Stand Reminder")
 	dbPath := filepath.Join(appDir, "stand-reminder.db")
+	// STAND_REMINDER_DB overrides the database location; used by tests and
+	// smoke runs so they never touch the user's real data.
+	if override := os.Getenv("STAND_REMINDER_DB"); override != "" {
+		dbPath = override
+		log.Printf("using database override: %s", override)
+	}
 
 	application, err := app.New(dbPath, CurrentVersion)
 	if err != nil {

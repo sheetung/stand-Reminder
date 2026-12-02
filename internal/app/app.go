@@ -155,6 +155,10 @@ func (a *App) initActivityTracking() {
 	}
 	a.fusion = activity.NewFusion(fusionCfg)
 
+	// Close any session left open by an abnormal exit before the pump and
+	// the poll loop can open new ones.
+	a.recoverOrphanedSession()
+
 	pump, err := activity.StartPump(64)
 	if err != nil {
 		log.Printf("activity pump unavailable, falling back to polling only: %v", err)
@@ -233,6 +237,58 @@ func (a *App) flushAppStore() {
 	}
 }
 
+// saveHeartbeat persists the tracker's open session for crash recovery.
+func (a *App) saveHeartbeat() {
+	open := a.tracker.OpenSession()
+	if open == nil {
+		_ = a.appStore.SaveOpenSession(nil) // nothing open: clear any record
+		return
+	}
+	_ = a.appStore.SaveOpenSession(&stats.OrphanedSession{
+		AppKey:     open.AppKey,
+		Name:       open.Name,
+		Exe:        open.Exe,
+		PID:        open.PID,
+		Start:      open.Start,
+		Heartbeat:  time.Now(),
+		SessionTyp: string(open.Type),
+	})
+}
+
+// recoverOrphanedSession closes a session left open by an abnormal exit at
+// its last heartbeat, so suspend/crash time is never billed. Called once
+// at startup, before any new session can open.
+func (a *App) recoverOrphanedSession() {
+	if a.appStore == nil {
+		return
+	}
+	orphan, err := a.appStore.RecoverOpenSession()
+	if err != nil {
+		log.Printf("open session recovery: %v", err)
+		return
+	}
+	if orphan == nil {
+		return
+	}
+
+	// Sanity: a corrupt or absurd heartbeat closes at the start instead.
+	end := orphan.Heartbeat
+	if !end.After(orphan.Start) || end.Sub(orphan.Start) > 24*time.Hour {
+		end = orphan.Start
+	}
+
+	typ := orphan.SessionTyp
+	if typ == "" {
+		typ = string(tracker.TypeForegroundInteractive)
+	}
+
+	log.Printf("recovering orphaned session: app=%s start=%s heartbeat=%s",
+		orphan.AppKey, orphan.Start.Format("15:04:05"), end.Format("15:04:05"))
+	a.appStore.Record(orphan.AppKey, orphan.Name, orphan.Exe, orphan.PID,
+		orphan.Start, end, typ)
+	_ = a.appStore.Flush()
+}
+
 // fusionIdle is the input-silence threshold at which audio evidence starts
 // being consulted.
 func fusionIdle(cfg config.Config) time.Duration {
@@ -308,6 +364,10 @@ func (a *App) Shutdown() {
 		a.tracker.Flush(time.Now())
 	}
 	a.flushAppStore()
+	if a.appStore != nil {
+		// Clean exit: no session left open, so clear the crash record.
+		_ = a.appStore.SaveOpenSession(nil)
+	}
 	if a.pump != nil {
 		a.pump.Stop()
 	}
@@ -319,6 +379,8 @@ func (a *App) Shutdown() {
 func (a *App) Run() {
 	var lastTick time.Time
 	var lastFlush time.Time
+	var lastPrune time.Time
+	var lastHeartbeat time.Time
 	for {
 		now := time.Now()
 		a.mu.Lock()
@@ -351,6 +413,27 @@ func (a *App) Run() {
 		} else if now.Sub(lastFlush) >= stats.FlushInterval {
 			lastFlush = now
 			a.flushAppStore()
+		}
+
+		// Retention pruning runs at most once a day; the data-retention
+		// setting is read from the live config each pass.
+		if now.Sub(lastPrune) >= 24*time.Hour {
+			lastPrune = now
+			a.mu.RLock()
+			retention := a.cfg.DataRetentionDays
+			a.mu.RUnlock()
+			if retention > 0 && a.appStore != nil {
+				if err := a.appStore.Prune(retention); err != nil {
+					log.Printf("app store prune: %v", err)
+				}
+			}
+		}
+
+		// Crash-recovery heartbeat: persist the open session so an abnormal
+		// exit loses at most one heartbeat interval. Cheap — one upsert.
+		if a.tracker != nil && a.appStore != nil && now.Sub(lastHeartbeat) >= 30*time.Second {
+			lastHeartbeat = now
+			a.saveHeartbeat()
 		}
 
 		if !breakUntil.IsZero() {

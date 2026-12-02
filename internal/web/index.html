@@ -572,103 +572,253 @@
 
   }
 
-  /* Application usage panel */
-  .app-usage-list {
+  /* Application usage panel — ranked list + timeline strip, adapted from
+     Toki's RankedList/Timeline: rank-based categorical colors shared by
+     both views, hairline-separated segments, hover tooltip, hour axis. */
+  .app-usage-layout {
     display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(260px, 5fr) minmax(320px, 7fr);
+    gap: 24px;
+    align-items: start;
     margin-top: 8px;
   }
 
-  .app-usage-row {
+  .ranked-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .ranked-row {
+    display: grid;
+    grid-template-columns: 12px minmax(72px, 1fr) 64px 64px;
+    grid-template-areas:
+      "dot name bar duration"
+      "dot detail detail detail";
+    align-items: center;
+    gap: 2px 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    transition: background-color 120ms ease;
+  }
+
+  .ranked-row:hover {
+    background: rgba(17, 24, 39, 0.05);
+  }
+
+  .app-dot {
+    grid-area: dot;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+  }
+
+  .ranked-row .app-name {
+    grid-area: name;
+    font-weight: 600;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ranked-row .bar-track {
+    grid-area: bar;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(17, 24, 39, 0.07);
+    overflow: hidden;
+  }
+
+  .ranked-row .bar {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transform: scaleX(var(--fill, 0));
+    transform-origin: left center;
+    transition: transform 400ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  .ranked-row .duration {
+    grid-area: duration;
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .ranked-row .detail {
+    grid-area: detail;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .muted {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 8px;
+  }
+
+  .timeline-wrap {
+    min-width: 0;
+  }
+
+  .timeline-title {
+    margin: 0 0 10px;
+    font-size: 15px;
+  }
+
+  .stage {
+    position: relative;
+  }
+
+  .track {
+    position: relative;
+    height: 44px;
+    border-radius: 6px;
+    background: rgba(17, 24, 39, 0.07);
+    overflow: hidden;
+  }
+
+  .track.empty {
+    display: grid;
+    place-items: center;
+  }
+
+  .track .caption {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .seg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 2px;
+    /* A hairline of track between neighbours, so two blocks of different
+       apps never fuse. */
+    border-inline: 0.5px solid rgba(17, 24, 39, 0.15);
+    background-clip: padding-box;
+    transform: scaleX(var(--fill, 0));
+    transform-origin: left center;
+    transition:
+      transform 400ms cubic-bezier(0.2, 0.7, 0.3, 1),
+      opacity 120ms ease;
+  }
+
+  .seg:hover {
+    opacity: 0.85;
+  }
+
+  /* Sessions media compensation held open: hatched, so they read as
+     "counted, differently" instead of as another app. */
+  .seg.audio {
+    background-image: repeating-linear-gradient(
+      45deg,
+      transparent 0 4px,
+      rgba(255, 255, 255, 0.35) 4px 6px
+    );
+  }
+
+  .axis {
+    position: relative;
+    height: 18px;
+    margin-top: 4px;
+  }
+
+  .axis span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .axis span:first-child {
+    transform: none;
+  }
+
+  .axis span:last-child {
+    transform: translateX(-100%);
+  }
+
+  .legend {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
     display: grid;
     gap: 4px;
   }
 
-  .app-usage-meta {
+  .legend li {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
   }
 
-  .app-name {
-    font-weight: 600;
-    font-size: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .app-time {
-    color: var(--accent-strong);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .app-usage-bar {
+  .legend .dot {
+    width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: var(--soft);
-    overflow: hidden;
+    flex: none;
   }
 
-  .app-usage-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
-  }
-
-  .app-usage-detail {
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  .timeline-title {
-    margin: 20px 0 10px;
-    font-size: 15px;
-  }
-
-  .app-timeline {
-    display: grid;
-    gap: 6px;
-  }
-
-  .timeline-row {
-    display: grid;
-    grid-template-columns: 130px 1fr auto;
-    gap: 12px;
-    align-items: center;
-    font-size: 13px;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgba(17, 24, 39, 0.03);
-  }
-
-  .timeline-time {
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-  }
-
-  .timeline-app {
+  .legend-name {
+    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .timeline-type {
-    font-size: 11px;
+  .legend-ms {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /* Timeline tooltip, floating above the strip. */
+  .tip {
+    position: absolute;
+    top: -52px;
+    z-index: 10;
+    min-width: 180px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 32px rgba(8, 9, 10, 0.18);
+    pointer-events: none;
+  }
+
+  .tip-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
     font-weight: 600;
-    padding: 2px 8px;
+  }
+
+  .tip-head .dot {
+    width: 8px;
+    height: 8px;
     border-radius: 999px;
+    flex: none;
   }
 
-  .timeline-type.interactive {
-    background: rgba(25, 118, 210, 0.12);
-    color: var(--accent-strong);
+  .tip-dur {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-weight: 500;
   }
 
-  .timeline-type.passive {
-    background: rgba(19, 121, 91, 0.12);
-    color: var(--good);
+  .tip-sub {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--muted);
   }
 
   .settings-section {
@@ -688,6 +838,12 @@
     width: 16px;
     height: 16px;
     accent-color: var(--accent);
+  }
+
+  @media (max-width: 900px) {
+    .app-usage-layout {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
 </head>
@@ -768,9 +924,25 @@
             <p class="hint" data-i18n="appUsageHint"></p>
           </div>
         </div>
-        <div id="appUsageList" class="app-usage-list"></div>
-        <h3 class="timeline-title" data-i18n="timelineTitle"></h3>
-        <div id="appTimeline" class="app-timeline"></div>
+        <div class="app-usage-layout">
+          <ul id="appUsageList" class="ranked-list"></ul>
+          <div class="timeline-wrap">
+            <h3 class="timeline-title" data-i18n="timelineTitle"></h3>
+            <div class="stage">
+              <div id="appTimeline" class="track"></div>
+              <div id="appTimelineAxis" class="axis"></div>
+            </div>
+            <ul id="timelineLegend" class="legend"></ul>
+          </div>
+        </div>
+        <div id="timelineTip" class="tip" hidden>
+          <div class="tip-head">
+            <span class="dot" id="tipDot"></span>
+            <span class="tip-name" id="tipName"></span>
+            <span class="tip-dur" id="tipDur"></span>
+          </div>
+          <div class="tip-sub" id="tipSub"></div>
+        </div>
       </article>
 
       <article class="panel">
@@ -1467,16 +1639,29 @@
     }
 
     function formatSeconds(total) {
-      if (!total || total <= 0) return '0m';
-      const h = Math.floor(total / 3600);
-      const m = Math.floor((total % 3600) / 60);
-      return h > 0 ? `${h}h ${m}m` : `${m}m`;
+      // Toki-style compact duration: "2h 05m", "45m", "<1m".
+      const minutes = Math.round((total || 0) / 60);
+      const h = Math.floor(minutes / 60);
+      const m = minutes % 60;
+      if (h === 0 && m === 0) return '<1m';
+      if (h === 0) return `${m}m`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${String(m).padStart(2, '0')}m`;
     }
+
+    // Categorical palette, assigned by rank so the ranked list and the
+    // timeline agree on what a color means. Blue is excluded: it is the
+    // accent and would read as "selected".
+    const SERIES = ['#d95926', '#199e70', '#c98500', '#d55181', '#4c9a2a', '#9085e9', '#e66767'];
+    const SERIES_REST = '#62666d';
+    const seriesVar = (rank) => (rank < SERIES.length ? SERIES[rank] : SERIES_REST);
+
+    let appUsageTimer = null;
 
     async function refreshAppUsage() {
       const list = document.getElementById('appUsageList');
-      const timeline = document.getElementById('appTimeline');
-      if (!list) return;
+      const track = document.getElementById('appTimeline');
+      if (!list || !track) return;
 
       try {
         const [usageRes, timelineRes] = await Promise.all([
@@ -1486,49 +1671,145 @@
         const usage = await usageRes.json();
         const events = timelineRes.ok ? await timelineRes.json() : [];
 
-        list.innerHTML = '';
-        if (!Array.isArray(usage) || usage.length === 0) {
-          list.innerHTML = `<p class="hint">${t('appUsageEmpty')}</p>`;
-        } else {
-          const maxSeconds = Math.max(...usage.map((u) => u.foreground_seconds), 1);
-          for (const u of usage.slice(0, 10)) {
-            const row = document.createElement('div');
-            row.className = 'app-usage-row';
-            const barWidth = Math.max(4, Math.round((u.foreground_seconds / maxSeconds) * 100));
-            row.innerHTML = `
-              <div class="app-usage-meta">
-                <span class="app-name">${escapeHtml(u.name || u.app_key)}</span>
-                <span class="app-time">${formatSeconds(u.foreground_seconds)}</span>
-              </div>
-              <div class="app-usage-bar"><div class="app-usage-fill" style="width:${barWidth}%"></div></div>
-              <div class="app-usage-detail">${t('appInteractive')}: ${formatSeconds(u.interactive_seconds)} · ${t('appPassive')}: ${formatSeconds(u.passive_seconds)} · ${t('appSessions')}: ${u.sessions}</div>
-            `;
-            list.appendChild(row);
-          }
-        }
-
-        timeline.innerHTML = '';
-        if (!Array.isArray(events) || events.length === 0) {
-          timeline.innerHTML = `<p class="hint">${t('timelineEmpty')}</p>`;
-        } else {
-          for (const e of events) {
-            const row = document.createElement('div');
-            row.className = 'timeline-row';
-            const passive = e.type === 'foreground_passive';
-            row.innerHTML = `
-              <span class="timeline-time">${e.start} – ${e.end}</span>
-              <span class="timeline-app">${escapeHtml(e.name || e.app_key)}</span>
-              <span class="timeline-type ${passive ? 'passive' : 'interactive'}">${passive ? t('timelinePassive') : t('timelineInteractive')}</span>
-            `;
-            timeline.appendChild(row);
-          }
-        }
+        renderRankedList(list, Array.isArray(usage) ? usage : []);
+        renderTimeline(track, Array.isArray(events) ? events : [], Array.isArray(usage) ? usage : []);
       } catch (error) {
         // App tracking may be disabled or never populated; the panel degrades
         // to an empty hint rather than breaking the rest of the page.
-        list.innerHTML = `<p class="hint">${t('appUsageEmpty')}</p>`;
-        if (timeline) timeline.innerHTML = '';
+        list.innerHTML = `<li class="muted">${t('appUsageEmpty')}</li>`;
+        track.innerHTML = '';
+        document.getElementById('timelineLegend').innerHTML = '';
       }
+    }
+
+    function renderRankedList(list, usage) {
+      list.innerHTML = '';
+      if (usage.length === 0) {
+        list.innerHTML = `<li class="muted">${t('appUsageEmpty')}</li>`;
+        return;
+      }
+      const maxSeconds = Math.max(...usage.map((u) => u.foreground_seconds), 1);
+      usage.forEach((u, rank) => {
+        const color = seriesVar(rank);
+        const li = document.createElement('li');
+        li.className = 'ranked-row';
+        li.innerHTML = `
+          <span class="app-dot" style="background:${color}"></span>
+          <span class="app-name" title="${escapeHtml(u.app_key)}">${escapeHtml(u.name || u.app_key)}</span>
+          <span class="bar-track"><span class="bar" style="background:${color};--fill:${(u.foreground_seconds / maxSeconds).toFixed(3)};transition-delay:${Math.min(rank * 20, 140)}ms"></span></span>
+          <span class="duration">${formatSeconds(u.foreground_seconds)}</span>
+          <span class="detail">${t('appInteractive')} ${formatSeconds(u.interactive_seconds)} · ${t('appPassive')} ${formatSeconds(u.passive_seconds)}</span>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    // Timeline blocks from merged sessions. Sessions already carry start/end
+    // as HH:MM strings of the local day; convert to minutes since midnight.
+    const parseHM = (hhmm) => {
+      const [h, m] = String(hhmm || '0:0').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+
+    function renderTimeline(track, events, usage) {
+      const axis = document.getElementById('appTimelineAxis');
+      const legend = document.getElementById('timelineLegend');
+      if (!axis || !legend) return;
+
+      track.innerHTML = '';
+      axis.innerHTML = '';
+      legend.innerHTML = '';
+
+      if (events.length === 0) {
+        track.innerHTML = `<span class="caption">${t('timelineEmpty')}</span>`;
+        track.classList.add('empty');
+        return;
+      }
+      track.classList.remove('empty');
+
+      // Rank colors shared with the list, keyed by app_key. Apps not in the
+      // top list get the rest color.
+      const colorOf = new Map();
+      usage.forEach((u, rank) => colorOf.set(u.app_key, seriesVar(rank)));
+      const colorFor = (key) => colorOf.get(key) || SERIES_REST;
+
+      // Merge same-app neighbors sharing a border into one visual block so
+      // the strip reads as one stretch per continuous use.
+      const blocks = [];
+      for (const e of events) {
+        const start = parseHM(e.start);
+        const end = Math.max(parseHM(e.end), start + 1);
+        const last = blocks[blocks.length - 1];
+        if (last && last.appKey === e.app_key && start - last.end < 2) {
+          last.end = Math.max(last.end, end);
+          last.covered += end - start;
+        } else {
+          blocks.push({ appKey: e.app_key, name: e.name || e.app_key, start, end, covered: end - start, type: e.type });
+        }
+      }
+
+      for (const b of blocks) {
+        const seg = document.createElement('div');
+        seg.className = `seg${b.type === 'foreground_passive' ? ' audio' : ''}`;
+        const color = colorFor(b.appKey);
+        seg.style.left = `${(b.start / 1440) * 100}%`;
+        seg.style.width = `${Math.max(0.2, ((b.end - b.start) / 1440) * 100)}%`;
+        seg.style.backgroundColor = color;
+        seg.style.setProperty('--fill', '1');
+        seg.style.transitionDelay = `${Math.round((b.start / 1440) * 260)}ms`;
+        seg.addEventListener('pointerenter', () => showTip(b, color, seg));
+        seg.addEventListener('pointerleave', hideTip);
+        track.appendChild(seg);
+      }
+
+      // Hour ticks every 3 hours, like Toki's axis.
+      for (let hour = 0; hour <= 24; hour += 3) {
+        const span = document.createElement('span');
+        span.style.left = `${(hour / 24) * 100}%`;
+        span.textContent = hour === 24 ? '24' : String(hour).padStart(2, '0');
+        axis.appendChild(span);
+      }
+
+      // Legend: ranked entries, matching the list.
+      const totals = new Map();
+      for (const e of events) {
+        totals.set(e.app_key, (totals.get(e.app_key) || 0) + (parseHM(e.end) - parseHM(e.start)));
+      }
+      const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
+      ranked.forEach(([key, minutes], rank) => {
+        const li = document.createElement('li');
+        const u = usage.find((x) => x.app_key === key);
+        li.innerHTML = `
+          <span class="dot" style="background:${seriesVar(rank)}"></span>
+          <span class="legend-name">${escapeHtml((u && u.name) || key)}</span>
+          <span class="legend-ms">${formatSeconds(minutes * 60)}</span>
+        `;
+        legend.appendChild(li);
+      });
+    }
+
+    function showTip(block, color, seg) {
+      const tip = document.getElementById('timelineTip');
+      if (!tip) return;
+      document.getElementById('tipDot').style.background = color;
+      document.getElementById('tipName').textContent = block.name;
+      document.getElementById('tipDur').textContent = formatSeconds(block.covered * 60);
+      document.getElementById('tipSub').textContent =
+        `${block.startLabel || ''} ${String(Math.floor(block.start / 60)).padStart(2, '0')}:${String(block.start % 60).padStart(2, '0')}–${String(Math.floor(block.end / 60)).padStart(2, '0')}:${String(block.end % 60).padStart(2, '0')}${block.type === 'foreground_passive' ? ' · ' + t('timelinePassive') : ''}`;
+
+      tip.hidden = false;
+      // Position above the segment, clamped to the stage.
+      const stage = seg.parentElement.getBoundingClientRect();
+      const tipRect = tip.getBoundingClientRect();
+      const segRect = seg.getBoundingClientRect();
+      let left = segRect.left - stage.left + segRect.width / 2 - tipRect.width / 2;
+      left = Math.max(0, Math.min(left, stage.width - tipRect.width));
+      tip.style.left = `${left}px`;
+    }
+
+    function hideTip() {
+      const tip = document.getElementById('timelineTip');
+      if (tip) tip.hidden = true;
     }
 
     function escapeHtml(text) {

@@ -85,7 +85,7 @@ func (s *Store) migrateStep(from int) error {
 				value TEXT NOT NULL
 			);`,
 			// New settings columns; existing rows keep their values.
-			`ALTER TABLE app_settings ADD COLUMN detection_mode TEXT NOT NULL DEFAULT 'classic';`,
+			`ALTER TABLE app_settings ADD COLUMN detection_mode TEXT NOT NULL DEFAULT 'smart';`,
 			`ALTER TABLE app_settings ADD COLUMN idle_threshold_seconds INTEGER NOT NULL DEFAULT 60;`,
 			`ALTER TABLE app_settings ADD COLUMN media_compensation INTEGER NOT NULL DEFAULT 1;`,
 			`ALTER TABLE app_settings ADD COLUMN media_compensation_cap_minutes INTEGER NOT NULL DEFAULT 120;`,
