@@ -133,8 +133,8 @@ internal/
 ## 8. 实施阶段
 
 - [x] 阶段 0：阅读现有工程 + 参考项目源码 + 本设计文档
-- [ ] 阶段 1：基础修复（回绕、tick 实测间隔、休眠恢复、ReminderTriggered 计时、并发）
-- [ ] 阶段 2：前台应用检测 + 事件泵 + tracker + DB 迁移 v1 + 时间轴/排行 API
-- [ ] 阶段 3：锁屏/电源/屏幕事件 + WASAPI 音频 + 融合引擎
-- [ ] 阶段 4：提醒引擎三模式 + 配置项
+- [x] 阶段 1：基础修复（回绕、tick 实测间隔、ReminderTriggered 计时、并发；休眠恢复由泵事件处理）
+- [x] 阶段 2：前台应用检测 + 事件泵 + tracker + DB 迁移 v1 + 会话落库（时间轴/排行 API 已有 AppStore.Usage/Timeline，待接 Web）
+- [ ] 阶段 3：锁屏/电源事件已接泵（消费端已处理）；剩余：WASAPI 音频源接入融合
+- [ ] 阶段 4：提醒引擎三模式（classic 已实现；smart/lenient 策略函数待接入 Engine）
 - [ ] 阶段 5：Web UI 升级 + 测试 + 文档
