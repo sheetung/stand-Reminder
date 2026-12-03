@@ -220,8 +220,9 @@ func (w *Window) runOnThread(url string) error {
 		}
 	}()
 
-	// Embed pumps messages while it waits for the controller. Keep the host
-	// hidden and defer close requests until the controller has initialized.
+	// Create the controller against a visible parent, as in the WebView2
+	// host example. Embed pumps messages, so defer WM_CLOSE until it returns.
+	showWindow.Call(hwnd, swShow)
 	h.view.SetPermission(edge.CoreWebView2PermissionKindClipboardRead, edge.CoreWebView2PermissionStateAllow)
 	if !h.view.Embed(hwnd) {
 		return fmt.Errorf("embed WebView2 controller")
@@ -231,9 +232,6 @@ func (w *Window) runOnThread(url string) error {
 		_ = settings.PutAreDefaultContextMenusEnabled(false)
 		_ = settings.PutAreDevToolsEnabled(false)
 	}
-	h.view.Resize()
-	h.view.Navigate(url)
-
 	mu.Lock()
 	closing = w.closing
 	if !closing {
@@ -244,7 +242,13 @@ func (w *Window) runOnThread(url string) error {
 		return context.Canceled
 	}
 
-	showWindow.Call(hwnd, swShow)
+	// ShowWindow controls the HWND, not the controller's drawing surface.
+	// Size and show that surface before the first navigation.
+	h.view.Resize()
+	if err := h.view.Show(); err != nil {
+		log.Printf("showing WebView2 controller: %v", err)
+	}
+	h.view.Navigate(url)
 	setForegroundWindow.Call(hwnd)
 	close(w.ready)
 
