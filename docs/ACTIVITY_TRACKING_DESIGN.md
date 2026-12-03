@@ -13,7 +13,7 @@
 | 提醒引擎 | `internal/reminder/engine.go` | `Update(idle) UpdateResult` 状态机：active/paused/idle/idle_reset/reminder_triggered |
 | 应用主循环 | `internal/app/app.go` | 单 goroutine `Run()`：轮询 idle → 引擎 → 写库 → 通知；Web/托盘通过 `Snapshot` 共享状态 |
 | 存储 | `internal/stats/store.go` | modernc.org/sqlite（纯 Go，无 CGO），`activity_sessions`（work/break/idle/paused 四类区间）+ `app_events`，会话合并（1 秒内相邻同状态合并） |
-| Web 控制中心 | `internal/web/` | `127.0.0.1:47831`，内嵌 HTML/CSS/JS + zh/en locale |
+| 桌面控制中心 | `internal/web/`、`desktop/` | Tauri 内嵌 HTML/CSS/JS + zh/en locale，Go 与桌面壳通过本地命名管道通信，无 HTTP 服务 |
 | 托盘 | `internal/tray/windows.go` | Shell_NotifyIcon |
 | 配置 | `internal/config/config.go` | 5 个字段，存于 SQLite `app_settings` |
 
@@ -138,8 +138,8 @@ internal/
 - [x] 阶段 3：锁屏/电源事件（泵消费端）+ WASAPI 音频源（手写 COM vtable，降级安全）
 - [x] 阶段 4：提醒引擎三模式（classic/smart/lenient，DetectPresence 纯函数 + 单测）
 - [x] 阶段 5：Web 控制中心升级（/api/app-usage、/api/app-timeline、应用排行+时间轴面板、活动检测设置组、locale 双语）
-- [x] 阶段 6：桌面控制中心（WebView2 原生窗口替代浏览器；Toki 风格 rail + 总览/应用/设置三视图；图表/时间轴/统计拆分为独立资源）
+- [x] 阶段 6：桌面控制中心（Tauri 2 无边框窗口替代浏览器；Toki 风格 rail + 总览/应用/设置三视图；图表/时间轴/统计拆分为独立资源）
 
-**阶段 6 说明**：`internal/desktop` 用 `github.com/jchv/go-webview2` 的 `edge.Chromium` 在专用 STA 线程上创建宿主窗口并嵌入 WebView2，窗口过程、Resize、Focus 均在该线程执行；打开/关闭跨线程只经 `PostMessage`。托盘双击与菜单是唯一入口，不做浏览器回退（WebView2 缺失时记录日志）。页面仍是同一套本地 HTTP 服务，`/api/*` 不变；前端拆成 `desktop.js`（外壳/状态/设置）、`stats-view.js`（活动统计）、`charts.js`（应用排行/时间轴）、`desktop.css` 等，用 hash 路由在总览、应用、设置间切换。
+**阶段 6 说明**：`internal/desktop` 启动随主程序一起发布的 Tauri 2 独立壳，壳加载同一套本地 HTTP 服务；Tauri 单实例插件负责在托盘再次打开时恢复并聚焦窗口。页面自绘标题栏，`data-tauri-drag-region` 使用系统原生拖动与双击最大化，窗口按钮通过 Tauri Window API 操作；前端调用 `show_main_window` 在初始化结束后显示窗口，初始化失败时也显示错误提示。`/api/*` 不变；前端拆成 `desktop.js`（外壳/状态/设置）、`stats-view.js`（活动统计）、`charts.js`（应用排行/时间轴）、`desktop.css` 等，用 hash 路由在总览、应用、设置间切换。
 
 剩余：长时间运行稳定性实测、真实库切换 smart 模式、界面视觉效果确认。

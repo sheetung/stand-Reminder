@@ -7,7 +7,7 @@ import (
 )
 
 // currentSchemaVersion is the PRAGMA user_version this build migrates to.
-const currentSchemaVersion = 1
+const currentSchemaVersion = 2
 
 // migrate upgrades the database schema in place. Historical data is preserved:
 // every step is additive (new tables, new columns with defaults).
@@ -99,6 +99,10 @@ func (s *Store) migrateStep(from int) error {
 			if _, err := tx.Exec(stmt); err != nil {
 				return err
 			}
+		}
+	case 1:
+		if _, err := tx.Exec(`ALTER TABLE app_settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'`); err != nil {
+			return err
 		}
 	default:
 		return fmt.Errorf("unknown migration step from version %d", from)

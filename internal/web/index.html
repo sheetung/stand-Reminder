@@ -1,26 +1,25 @@
 <!doctype html>
-<html lang="zh-CN" data-bs-theme="dark">
+<html lang="zh-CN" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>Stand Reminder</title>
-  <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/app.css">
-  <link rel="stylesheet" href="/stats-view.css">
-  <link rel="stylesheet" href="/charts.css">
-  <link rel="stylesheet" href="/2048.css">
-  <script defer src="/stats-view.js"></script>
-  <script defer src="/wave-chart.js"></script>
-  <script defer src="/charts.js"></script>
-  <script defer src="/desktop.js"></script>
-  <script defer src="/2048.js"></script>
+  <link rel="stylesheet" href="./vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="./vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./stats-view.css">
+  <link rel="stylesheet" href="./charts.css">
+  <link rel="stylesheet" href="./2048.css">
+  <script defer src="./stats-view.js"></script>
+  <script defer src="./wave-chart.js"></script>
+  <script defer src="./charts.js"></script>
+  <script defer src="./desktop.js"></script>
+  <script defer src="./2048.js"></script>
 </head>
 <body>
-  <aside class="rail" data-drag>
-    <div class="brand"><i class="bi bi-activity"></i><span>Stand Reminder</span></div>
+  <aside class="rail" data-drag data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><i class="bi bi-activity"></i><span>Stand Reminder</span></div>
     <nav class="nav nav-pills flex-column" aria-label="Navigation" data-label="navigation">
       <a class="nav-link" href="#overview" data-nav="overview" aria-current="page"><i class="bi bi-clock"></i><span data-i18n="overview">总览</span></a>
       <a class="nav-link" href="#apps" data-nav="apps"><i class="bi bi-grid"></i><span data-i18n="apps">应用</span></a>
@@ -29,8 +28,8 @@
     <footer class="rail-foot"><a id="version" href="https://github.com/sheetung/stand-Reminder" target="_blank" rel="noreferrer"></a></footer>
   </aside>
   <div class="workspace">
-    <header class="toolbar" data-drag>
-      <div class="crumb"><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div>
+    <header class="toolbar" data-drag data-tauri-drag-region>
+      <div class="crumb" data-tauri-drag-region><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div>
       <div class="toolbar-end">
         <time id="todayDate"></time>
         <button id="refreshButton" type="button" class="btn btn-sm" data-label="btnRefresh" aria-label="刷新"><i class="bi bi-arrow-clockwise"></i></button>
@@ -105,6 +104,9 @@
               <div class="col-12"><label class="form-label" for="notification_message" data-i18n="labelMessage"></label><textarea class="form-control" id="notification_message" name="notification_message" rows="2" required></textarea></div>
             </div>
             <button type="button" class="btn btn-outline-secondary mt-3" id="testButton" data-i18n="btnTest"></button>
+          </div></fieldset>
+          <fieldset class="card"><div class="card-body"><legend class="heading" data-i18n="appearance"></legend>
+            <label class="form-label" for="theme" data-i18n="labelTheme"></label><select class="form-select" id="theme" name="theme"><option value="system" data-i18n="themeSystem"></option><option value="dark" data-i18n="themeDark"></option><option value="light" data-i18n="themeLight"></option></select>
           </div></fieldset>
           <div class="card"><div class="card-body language"><h2 class="heading mb-0" data-i18n="language"></h2><div class="btn-group"><button type="button" class="btn btn-sm btn-outline-secondary" data-lang="zh" lang="zh-CN">中文</button><button type="button" class="btn btn-sm btn-outline-secondary" data-lang="en" lang="en">English</button></div></div></div>
           <div class="save-bar"><span id="settingsHint" data-i18n="saveHint"></span><button type="submit" class="btn btn-primary" id="saveButton" data-i18n="btnSave" disabled></button></div>

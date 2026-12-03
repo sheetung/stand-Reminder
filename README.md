@@ -46,7 +46,7 @@ Stand Reminder 是一个使用 Go 编写的轻量级 Windows 久坐提醒工具�
 - Windows 托盘常驻运行，启动后不弹黑色终端窗口
 - 检测键盘与鼠标活动，按连续使用时长进行久坐提醒
 - 到达阈值后发送 Windows 系统通知，点击通知可打开控制中心
-- 控制中心运行在独立的桌面窗口中（内置 WebView2，无需浏览器），同时仍可通过 `http://127.0.0.1:47831` 访问
+- 控制中心使用 Tauri 2 无边框桌面窗口（系统 WebView2，无需浏览器），支持原生拖动、双击最大化和窗口控制按钮；页面资源内嵌在桌面程序中，通过本地命名管道与 Go 通信，不提供网页端或 HTTP 端口
 - 支持修改提醒分钟数、空闲重置分钟数、检测间隔、通知标题和通知内容
 - 支持手动 `暂停`、`开始 / 恢复`、`我已起身活动`
 - “我已起身活动”会停止当前计时，并在前端显示一个 10 分钟活动倒计时
@@ -86,14 +86,17 @@ Stand Reminder 是一个使用 Go 编写的轻量级 Windows 久坐提醒工具�
 
 ## 本地运行
 
-1. 安装 Go 1.26.1 或更高版本
-2. 在项目目录执行：
+1. 安装 Go 1.26.1 或更高版本、Rust stable、Node.js 20 或更高版本，以及 Visual Studio 2022 C++ 构建工具
+2. 在项目目录执行（需要 `cmd.exe`，`build-tauri.cmd` 会配置 MSVC 并构建桌面壳）：
 
-```powershell
-go build -ldflags='-H windowsgui' -o stand-reminder.exe .
+```bat
+go build -ldflags="-H windowsgui -s -w" -o stand-reminder.exe .
+cmd /c desktop\build-tauri.cmd
 ```
 
-3. 运行：
+不要使用 `go run .` 或省略 `-H windowsgui`。前者用于调试，会显示控制台窗口，关闭控制台也会停止托盘程序。
+
+3. 确保 `stand-reminder.exe` 与 `stand-reminder-desktop.exe` 在同一目录，然后运行：
 
 ```powershell
 .\stand-reminder.exe

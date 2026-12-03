@@ -1,32 +1,36 @@
 package main
 
 import (
-	"context"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"stand-reminder/internal/app"
 	"stand-reminder/internal/deeplink"
+	"stand-reminder/internal/desktop"
+	"stand-reminder/internal/ipc"
+	"stand-reminder/internal/protocol"
 	"stand-reminder/internal/tray"
-	webui "stand-reminder/internal/web"
 )
 
-const (
-	webAddress = "127.0.0.1:47831"
-	// CurrentVersion is the application version
-	// This is compared with the latest GitHub release to check for updates
-	CurrentVersion = "v0.7.9"
-)
+// CurrentVersion can be overridden by the release build linker.
+var CurrentVersion = "v0.8.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 
-	if action, ok := deeplink.ParseActionArg(os.Args[1:]); ok {
-		if err := deeplink.ForwardAction("http://"+webAddress, action); err != nil {
+	if action, ok := protocol.ParseActionArg(os.Args[1:]); ok {
+		if err := deeplink.ForwardAction(action); err != nil {
 			log.Printf("deeplink action %q failed: %v", action, err)
+		}
+		return
+	}
+
+	// A second launch must not start another reminder engine over the same
+	// database. Hand the request to the running instance and exit.
+	if !desktop.AcquireSingleInstance() {
+		if err := deeplink.ForwardAction("open"); err != nil {
+			log.Printf("failed to raise the running instance: %v", err)
 		}
 		return
 	}
@@ -56,23 +60,26 @@ func main() {
 	go application.Run()
 	go application.ConsumeEvents()
 
-	server := &http.Server{Addr: webAddress, Handler: webui.NewServer(application).Handler()}
 	go func() {
-		log.Printf("web console ready: http://%s", webAddress)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("web server failed: %v", err)
+		log.Printf("desktop IPC ready on local named pipe")
+		if err := ipc.Listen(application); err != nil {
+			log.Fatalf("desktop IPC failed: %v", err)
 		}
 	}()
 
-	controlCenterURL := "http://" + webAddress
-	application.SetControlCenterURL(controlCenterURL)
+	application.SetControlCenterURL(protocol.OpenURL)
 	go func() {
-		if err := application.NotifyStarted(controlCenterURL); err != nil {
+		if err := application.EnsureNotificationShortcut(); err != nil {
+			log.Printf("notification shortcut registration: %v", err)
+		}
+	}()
+	go func() {
+		if err := application.NotifyStarted(); err != nil {
 			log.Printf("failed to send startup notification: %v", err)
 		}
 	}()
 
-	if err := tray.Run(controlCenterURL, application.Locale, func() tray.StateInfo {
+	if err := tray.Run(application.Locale, func() tray.StateInfo {
 		s := application.Snapshot()
 		return tray.StateInfo{
 			Status:             s.Status,
@@ -88,11 +95,9 @@ func main() {
 
 	// Graceful shutdown
 	log.Println("shutting down...")
-	application.Shutdown()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("web server shutdown: %v", err)
+	if err := desktop.Close(); err != nil {
+		log.Printf("closing control center: %v", err)
 	}
+	application.Shutdown()
 	log.Println("shutdown complete")
 }

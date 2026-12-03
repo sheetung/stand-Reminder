@@ -85,13 +85,15 @@
     }
     root.append(meta);
 
-    const colors = stateColors();
-    const label = (state) => t(`stats${state[0].toUpperCase()}${state.slice(1)}`) || state;
     const regions = [];
+    let colors = stateColors();
     let width = 0;
     let height = 0;
 
     function draw() {
+      colors = stateColors();
+      tooltip.classList.remove('visible');
+      tooltipFor?.(null);
       const dpr = window.devicePixelRatio || 1;
       width = Math.max(320, wrap.clientWidth);
       height = 232;
@@ -173,7 +175,7 @@
 
     function styles() {
       const s = getComputedStyle(document.documentElement);
-      return { muted: s.getPropertyValue('--text-muted').trim() || '#8a8f98' };
+      return { muted: s.getPropertyValue('--muted').trim() || '#8a8f98' };
     }
 
     function hit(event) {

@@ -3,8 +3,6 @@
 package tray
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -12,7 +10,6 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
-	"time"
 	"unsafe"
 
 	appassets "stand-reminder/assets"
@@ -161,8 +158,6 @@ type notifyIconData struct {
 }
 
 var (
-	trayURL               string
-	controlCenter         *desktop.Window
 	trayLocale            func() string
 	trayState             func() StateInfo
 	trayIcon              uintptr
@@ -183,11 +178,10 @@ type StateInfo struct {
 	Paused             bool
 }
 
-func Run(url string, localeProvider func() string, stateProvider func() StateInfo) error {
+func Run(localeProvider func() string, stateProvider func() StateInfo) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	trayURL = url
 	trayLocale = localeProvider
 	trayState = stateProvider
 	trayIcons = loadTrayIcons()
@@ -236,7 +230,6 @@ func Run(url string, localeProvider func() string, stateProvider func() StateInf
 	}
 	defer deleteTrayIcon(hwnd)
 	defer destroyTrayIcons()
-	defer closeControlCenter()
 
 	procSetTimer.Call(hwnd, trayRefreshTimerID, trayRefreshMS, 0)
 	defer procKillTimer.Call(hwnd, trayRefreshTimerID)
@@ -269,7 +262,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 		eventCode := uint32(lParam & 0xffff)
 		switch eventCode {
 		case wmLButtonDblClk, ninSelect, ninKeySelect:
-			openControlCenter(trayURL)
+			openControlCenter()
 		case wmRButtonUp, wmContextMenu:
 			showMenu(hwnd)
 		}
@@ -277,7 +270,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 	case wmCommand:
 		switch uint32(wParam & 0xffff) {
 		case menuOpen:
-			openControlCenter(trayURL)
+			openControlCenter()
 		case menuPause:
 			_ = invokeTrayAction("pause")
 		case menuResume:
@@ -486,33 +479,16 @@ func disableAutoStart() error {
 	return nil
 }
 
-func openControlCenter(url string) {
-	window := desktop.Open(url)
-	if window == controlCenter {
-		return
-	}
-	controlCenter = window
-	go func() {
-		if err := window.WaitReady(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("opening desktop control center: %v", err)
-		}
-	}()
-}
-
-func closeControlCenter() {
-	if controlCenter == nil {
-		return
-	}
-	defer func() { controlCenter = nil }()
-	select {
-	case <-controlCenter.Close():
-	case <-time.After(3 * time.Second):
-		log.Print("timed out closing desktop control center")
+// openControlCenter shows the desktop control center. The Tauri shell is
+// single-instance, so a click while it is already open raises its window.
+func openControlCenter() {
+	if err := desktop.Open(); err != nil {
+		log.Printf("opening desktop control center: %v", err)
 	}
 }
 
 func invokeTrayAction(action string) error {
-	return deeplink.ForwardAction(trayURL, action)
+	return deeplink.ForwardAction(action)
 }
 
 func actionMenuFlags(enabled bool) uintptr {

@@ -24,35 +24,36 @@ const (
 )
 
 type Snapshot struct {
-	Version                string `json:"version"`
-	HasUpdate              bool   `json:"has_update"`
-	LatestVersion          string `json:"latest_version"`
-	ReleaseURL             string `json:"release_url"`
-	Status                 string `json:"status"`
-	IdleSeconds            int64  `json:"idle_seconds"`
-	IdleAccumulatedSeconds int64  `json:"idle_accumulated_seconds"`
-	AccumulatedSeconds     int64  `json:"accumulated_seconds"`
-	RemainingSeconds       int64  `json:"remaining_seconds"`
-	RemindAfterMinutes     int    `json:"remind_after_minutes"`
-	IdleResetMinutes       int    `json:"idle_reset_minutes"`
-	CheckIntervalSeconds   int    `json:"check_interval_seconds"`
-	DetectionMode          string `json:"detection_mode"`
-	IdleThresholdSeconds   int    `json:"idle_threshold_seconds"`
-	MediaCompensation      bool   `json:"media_compensation"`
-	MediaCompensationCapMinutes int `json:"media_compensation_cap_minutes"`
-	AppTrackingEnabled     bool   `json:"app_tracking_enabled"`
-	AudioDetectionEnabled  bool   `json:"audio_detection_enabled"`
-	ExcludedApps           string `json:"excluded_apps"`
-	DataRetentionDays      int    `json:"data_retention_days"`
-	RecordWindowTitles     bool   `json:"record_window_titles"`
-	NotificationTitle      string `json:"notification_title"`
-	NotificationMessage    string `json:"notification_message"`
-	NotificationError      string `json:"notification_error"`
-	Locale                 string `json:"locale"`
-	Paused                 bool   `json:"paused"`
-	OnBreak                bool   `json:"on_break"`
-	BreakEndsAt            string `json:"break_ends_at"`
-	UpdatedAt              string `json:"updated_at"`
+	Version                     string `json:"version"`
+	HasUpdate                   bool   `json:"has_update"`
+	LatestVersion               string `json:"latest_version"`
+	ReleaseURL                  string `json:"release_url"`
+	Status                      string `json:"status"`
+	IdleSeconds                 int64  `json:"idle_seconds"`
+	IdleAccumulatedSeconds      int64  `json:"idle_accumulated_seconds"`
+	AccumulatedSeconds          int64  `json:"accumulated_seconds"`
+	RemainingSeconds            int64  `json:"remaining_seconds"`
+	RemindAfterMinutes          int    `json:"remind_after_minutes"`
+	IdleResetMinutes            int    `json:"idle_reset_minutes"`
+	CheckIntervalSeconds        int    `json:"check_interval_seconds"`
+	DetectionMode               string `json:"detection_mode"`
+	IdleThresholdSeconds        int    `json:"idle_threshold_seconds"`
+	MediaCompensation           bool   `json:"media_compensation"`
+	MediaCompensationCapMinutes int    `json:"media_compensation_cap_minutes"`
+	AppTrackingEnabled          bool   `json:"app_tracking_enabled"`
+	AudioDetectionEnabled       bool   `json:"audio_detection_enabled"`
+	ExcludedApps                string `json:"excluded_apps"`
+	DataRetentionDays           int    `json:"data_retention_days"`
+	RecordWindowTitles          bool   `json:"record_window_titles"`
+	NotificationTitle           string `json:"notification_title"`
+	NotificationMessage         string `json:"notification_message"`
+	Theme                       string `json:"theme"`
+	NotificationError           string `json:"notification_error"`
+	Locale                      string `json:"locale"`
+	Paused                      bool   `json:"paused"`
+	OnBreak                     bool   `json:"on_break"`
+	BreakEndsAt                 string `json:"break_ends_at"`
+	UpdatedAt                   string `json:"updated_at"`
 }
 
 type App struct {
@@ -302,6 +303,9 @@ func fusionIdle(cfg config.Config) time.Duration {
 // current values. The classic settings always arrive explicitly; the
 // activity-tracking settings are new and older clients omit them.
 func mergeConfigDefaults(current, incoming config.Config) config.Config {
+	if incoming.Theme == "" {
+		incoming.Theme = current.Theme
+	}
 	if incoming.DetectionMode == "" {
 		incoming.DetectionMode = current.DetectionMode
 	}
@@ -437,6 +441,10 @@ func (a *App) Run() {
 		}
 
 		if !breakUntil.IsZero() {
+			// The lock was released after the snapshot above, so take it again
+			// before touching the state; the branches below end the tick by
+			// unlocking, and a second unlock would panic.
+			a.mu.Lock()
 			if now.Before(breakUntil) {
 				a.state.Status = statusBreakMode
 				a.state.Paused = false
@@ -461,6 +469,7 @@ func (a *App) Run() {
 		}
 
 		if paused {
+			a.mu.Lock()
 			a.state.Status = statusManualPaused
 			a.state.Paused = true
 			a.state.OnBreak = false
@@ -724,7 +733,11 @@ func (a *App) TestNotification() error {
 	return err
 }
 
-func (a *App) NotifyStarted(controlCenterURL string) error {
+func (a *App) EnsureNotificationShortcut() error {
+	return a.notifier.EnsureShortcut()
+}
+
+func (a *App) NotifyStarted() error {
 	err := a.notifier.Notify(
 		"Stand Reminder Started",
 		"Running in the system tray. Click the tray icon to open Control Center.",
@@ -811,7 +824,7 @@ func (a *App) resetStateLocked(status string) {
 	a.state.AccumulatedSeconds = 0
 	a.state.RemainingSeconds = int64(time.Duration(a.cfg.RemindAfterMinutes) * time.Minute / time.Second)
 	a.state.Locale = a.locale
-a.notifier.SetLocale(a.locale)
+	a.notifier.SetLocale(a.locale)
 	a.state.UpdatedAt = time.Now().Format(time.RFC3339)
 }
 
@@ -836,8 +849,9 @@ func (a *App) rebuildLocked(cfg config.Config) {
 	a.state.RecordWindowTitles = cfg.RecordWindowTitles
 	a.state.NotificationTitle = cfg.NotificationTitle
 	a.state.NotificationMessage = cfg.NotificationMessage
+	a.state.Theme = config.NormalizeTheme(cfg.Theme)
 	a.state.Locale = a.locale
-a.notifier.SetLocale(a.locale)
+	a.notifier.SetLocale(a.locale)
 }
 
 // ConsumeEvents starts the pump-event consumer goroutine. Public because

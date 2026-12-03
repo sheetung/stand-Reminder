@@ -1,6 +1,12 @@
 'use strict';
 
 const byId = id => document.getElementById(id);
+// A missing element must not take the page down; the guard keeps a stale
+// build from turning one renamed id into a blank window.
+const setText = (id, value) => {
+  const node = byId(id);
+  if (node) node.textContent = value;
+};
 const form = byId('configForm');
 const settingsFields = [...form.querySelectorAll('[name]')];
 const rangeButtons = [...document.querySelectorAll('[data-range]')];
@@ -16,6 +22,24 @@ let breakEndsAt = 0;
 let messageTimer;
 let statusRequest = 0;
 let statsRequest = 0;
+
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+let currentTheme = 'system';
+function applyTheme(theme) {
+  currentTheme = ['system', 'dark', 'light'].includes(theme) ? theme : 'system';
+  const resolved = currentTheme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : currentTheme;
+  const root = document.documentElement;
+  root.dataset.theme = currentTheme;
+  root.dataset.bsTheme = resolved;
+  document.querySelector('meta[name="color-scheme"]').content = resolved;
+  if (snapshot) {
+    if (page === 'overview') window.redrawWave?.();
+    if (inTauri) window.__TAURI__.core.invoke('show_main_window', { theme: resolved }).catch(() => {});
+  }
+}
+systemTheme.addEventListener('change', () => {
+  if (currentTheme === 'system') applyTheme('system');
+});
 
 function t(key) { return messages[currentLang]?.[key] ?? key; }
 function formatClock(value) {
@@ -36,15 +60,23 @@ function setMessage(text, type = '') {
   clearTimeout(messageTimer);
   messageTimer = setTimeout(() => { message.hidden = true; }, type === 'error' ? 9000 : 4500);
 }
-async function request(path, body) {
-  const options = body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)};
-  const response = await fetch(path, options);
-  if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.error || `${response.status} ${response.statusText}`);
+let inTauri = false;
+async function controlCenterRequest(path, body) {
+  if (!inTauri) throw new Error('The control center is available only in the desktop application.');
+  const result = await window.__TAURI__.core.invoke('control_center_request', {
+    request: {
+      method: body === undefined ? 'GET' : 'POST',
+      path,
+      body: body === undefined ? null : body,
+    },
+  });
+  if (result.status < 200 || result.status >= 300) {
+    const detail = result.body && typeof result.body === 'object' ? result.body : {};
+    throw new Error(detail.error || (typeof result.body === 'string' ? result.body : `Desktop request failed (${result.status})`));
   }
-  return response.json();
+  return result.body;
 }
+window.controlCenterRequest = controlCenterRequest;
 function report(error) { setMessage(error.message || String(error), 'error'); }
 function route() {
   const hash = location.hash.slice(1);
@@ -54,7 +86,7 @@ function route() {
     if (link.dataset.nav === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  byId('pageName').textContent = t(page);
+  setText('pageName', t(page));
   byId('content').scrollTop = 0;
 }
 function applyLanguage() {
@@ -69,24 +101,25 @@ function applyLanguage() {
   updateFormHint();
 }
 function updateFormHint() {
-  byId('settingsHint').textContent = t(formDirty ? 'unsaved' : 'saveHint');
+  setText('settingsHint', t(formDirty ? 'unsaved' : 'saveHint'));
   byId('saveButton').disabled = !snapshot || !formDirty;
 }
 function updateBreakTimer() {
   if (!breakEndsAt) return;
-  byId('breakTimer').textContent = formatClock(Math.max(0, Math.ceil((breakEndsAt - Date.now()) / 1000)));
+  setText('breakTimer', formatClock(Math.max(0, Math.ceil((breakEndsAt - Date.now()) / 1000))));
 }
 function renderStatus(data) {
   snapshot = data;
+  if (!formDirty) applyTheme(data.theme);
   const today = new Date();
-  byId('todayDate').textContent = today.toLocaleDateString(document.documentElement.lang, {month:'short', day:'numeric', weekday:'short'});
-  byId('remainingValue').textContent = formatClock(data.remaining_seconds);
-  byId('accumulatedValue').textContent = formatDuration(data.accumulated_seconds);
-  byId('idleValue').textContent = formatDuration(data.idle_accumulated_seconds);
+  setText('todayDate', today.toLocaleDateString(document.documentElement.lang, {month:'short', day:'numeric', weekday:'short'}));
+  setText('remainingValue', formatClock(data.remaining_seconds));
+  setText('accumulatedValue', formatDuration(data.accumulated_seconds));
+  setText('idleValue', formatDuration(data.idle_accumulated_seconds));
   const chip = byId('statusChip');
   chip.textContent = messages[currentLang]?.status?.[data.status] || data.status;
   chip.className = `badge status-chip ${data.status}`;
-  byId('version').textContent = data.version;
+  setText('version', data.version);
   byId('version').classList.toggle('has-update', Boolean(data.has_update));
   const stopped = data.paused || data.on_break;
   byId('heroResumeButton').hidden = !stopped;
@@ -96,13 +129,13 @@ function renderStatus(data) {
   byId('breakCard').hidden = !data.on_break;
   breakEndsAt = Date.parse(data.break_ends_at) || 0;
   byId('breakTimer').hidden = !breakEndsAt;
-  byId('breakTimer').textContent = '00:00';
+  setText('breakTimer', '00:00');
   updateBreakTimer();
   byId('notifyError').hidden = !data.notification_error;
   if (data.notification_error) {
     const raw = data.notification_error.toLowerCase();
     const key = [['timed out','notifyTimeout'],['shortcut','notifyShortcutFailed'],['powershell failed','notifyPowershellFailed'],['class not registered','notifyComFailed']].find(([token]) => raw.includes(token))?.[1];
-    byId('notifyError').textContent = key ? t(key) : `${t('notifyUnknownError')}: ${data.notification_error}`;
+    setText('notifyError', key ? t(key) : `${t('notifyUnknownError')}: ${data.notification_error}`);
   }
   if (!formDirty) {
     for (const field of settingsFields) {
@@ -115,12 +148,12 @@ function renderStatus(data) {
 }
 async function refresh() {
   const token = ++statusRequest;
-  const data = await request('/api/status');
+  const data = await controlCenterRequest('/api/status');
   if (token === statusRequest) renderStatus(data);
 }
 async function refreshStats() {
   const token = ++statsRequest;
-  const data = await request(`/api/stats?range=${currentRange}`);
+  const data = await controlCenterRequest(`/api/stats?range=${currentRange}`);
   if (token === statsRequest && page === 'overview') renderStats(data);
 }
 async function refreshPage() {
@@ -128,13 +161,17 @@ async function refreshPage() {
   if (page === 'overview') await refreshStats();
 }
 async function runAction(action, key) {
-  const data = await request('/api/action', {action});
+  const data = await controlCenterRequest('/api/action', {action});
   ++statusRequest;
   renderStatus(data);
   setMessage(t(key));
   await refreshStats();
 }
-form.addEventListener('input', () => { formDirty = true; updateFormHint(); });
+form.addEventListener('input', () => {
+  formDirty = true;
+  applyTheme(byId('theme').value);
+  updateFormHint();
+});
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (!snapshot || !formDirty) return;
@@ -144,7 +181,7 @@ form.addEventListener('submit', async event => {
   }
   form.inert = true;
   try {
-    await request('/api/config', payload);
+    await controlCenterRequest('/api/config', payload);
     formDirty = false;
     updateFormHint();
     setMessage(t('msgSaved'));
@@ -158,7 +195,7 @@ for (const button of rangeButtons) button.onclick = () => {
 };
 for (const button of document.querySelectorAll('[data-lang]')) button.onclick = async () => {
   try {
-    const data = await request('/api/locale', {locale:button.dataset.lang});
+    const data = await controlCenterRequest('/api/locale', {locale:button.dataset.lang});
     currentLang = data.locale.startsWith('en') ? 'en' : 'zh';
     applyLanguage();
     if (snapshot) renderStatus(snapshot);
@@ -168,35 +205,49 @@ for (const button of document.querySelectorAll('[data-lang]')) button.onclick = 
 byId('heroPauseButton').onclick = () => runAction('pause','msgPaused').catch(report);
 byId('heroResumeButton').onclick = () => runAction('resume','msgResumed').catch(report);
 byId('heroBreakButton').onclick = () => runAction('break','msgBreakStarted').catch(report);
-byId('testButton').onclick = () => request('/api/test-notification', {}).then(() => setMessage(t('msgSent'))).catch(report);
+byId('testButton').onclick = () => controlCenterRequest('/api/test-notification', {}).then(() => setMessage(t('msgSent'))).catch(report);
 byId('refreshButton').onclick = () => Promise.all([refresh(),refreshPage()]).then(() => setMessage(t('msgRefreshed'))).catch(report);
 window.addEventListener('hashchange', () => { route(); if (snapshot) refreshPage().catch(report); });
 
-// Frameless window: the page owns the title bar. Inside WebView2 the host
-// handles drag and caption buttons; in a plain browser there is a native frame.
-const inWebview = Boolean(window.chrome?.webview?.postMessage);
-const postToHost = message => window.chrome.webview.postMessage(message);
-if (inWebview) document.body.classList.add('in-webview');
+// Frameless window: the embedded Tauri page owns the title bar and uses the
+// desktop bridge for data. No browser or WebView HTTP endpoint is provided.
+inTauri = Boolean(window.__TAURI__?.window);
+if (inTauri) document.body.classList.add('in-webview');
+
+const tauriWindow = () => (inTauri ? window.__TAURI__.window.getCurrentWindow() : null);
+
+const windowCommands = {
+  minimize: win => win.minimize(),
+  maximize: win => win.toggleMaximize(),
+  close: win => win.close(),
+};
+
 for (const button of document.querySelectorAll('[data-win]')) {
-  button.onclick = () => postToHost(button.dataset.win);
+  button.onclick = () => {
+    const win = tauriWindow();
+    if (win) windowCommands[button.dataset.win]?.(win);
+  };
 }
-for (const region of document.querySelectorAll('[data-drag]')) {
-  region.addEventListener('pointerdown', event => {
-    if (!inWebview || event.button !== 0) return;
-    const control = event.target.closest('[data-win], button, a');
-    if (control && control !== region) return;
-    postToHost('drag');
-  });
-  // Double-click on a caption toggles maximize, as it does on a native one.
-  region.addEventListener('dblclick', event => {
-    if (!inWebview || event.target !== region) return;
-    postToHost('maximize');
-  });
+
+// Tauri drags the window natively from elements with data-tauri-drag-region
+// and owns double-click maximizing; no synthetic pointer events are needed.
+
+// Reveal the shell only after the page has rendered, so the window never
+// appears as an empty frame. The frontend calls this once it is ready.
+async function revealShell() {
+  if (!inTauri) return;
+  try {
+    await window.__TAURI__.core.invoke('show_main_window', {
+      theme: document.documentElement.dataset.bsTheme,
+    });
+  } catch (error) {
+    window.__srErrors.push('SHOW ' + (error?.stack || error));
+  }
 }
 async function boot() {
   form.inert = true;
-  [messages.zh,messages.en] = await Promise.all(['zh','en'].map(lang => request(`/locales/${lang}.json`)));
-  const data = await request('/api/status');
+  [messages.zh,messages.en] = await Promise.all(['zh','en'].map(lang => controlCenterRequest(`/locales/${lang}.json`)));
+  const data = await controlCenterRequest('/api/status');
   currentLang = data.locale?.startsWith('en') ? 'en' : 'zh';
   route();
   applyLanguage();
@@ -207,4 +258,23 @@ async function boot() {
   setInterval(() => { if (!document.hidden && page === 'apps') refreshAppUsage().catch(report); }, 30000);
   await refreshPage();
 }
-boot().catch(error => { form.inert = false; report(error); });
+// Page errors are surfaced in the toast so a failure is never silent.
+window.__srErrors = [];
+function showErrors() {
+  if (!window.__srErrors.length) return;
+  setMessage(window.__srErrors.slice(-1)[0].split('\n').slice(0, 3).join(' · '), 'error');
+}
+window.addEventListener('error', event => {
+  window.__srErrors.push((event.error && event.error.stack) || event.message);
+  showErrors();
+});
+window.addEventListener('unhandledrejection', event => {
+  window.__srErrors.push('REJECT ' + ((event.reason && event.reason.stack) || event.reason));
+  showErrors();
+});
+window.__srReady = true;
+boot().catch(error => {
+  form.inert = false;
+  window.__srErrors.push('BOOT ' + (error.stack || error));
+  report(error);
+}).finally(revealShell);

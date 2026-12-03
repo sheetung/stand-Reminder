@@ -378,7 +378,7 @@
       const waves = window.renderWave(statsDays, rawBars);
       if (!waves && !empty) statsDays.append(element('p', 'sv-empty', t('statsNoData')));
       else if (waves) empty?.remove();
-      previous = { root: statsDays, range: currentRange, waveSignature };
+      previous = { root: statsDays, range: currentRange, waveSignature, waves };
       return;
     }
 
@@ -425,4 +425,5 @@
   }
 
   window.renderStats = renderStats;
+  window.redrawWave = () => previous?.waves?.redraw();
 })();

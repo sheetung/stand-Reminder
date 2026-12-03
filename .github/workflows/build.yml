@@ -25,7 +25,7 @@ jobs:
           go-version: '1.26.1'
 
       - name: Download dependencies
-        run: go mod tidy
+        run: go mod download
 
       - name: Run tests
         run: go test ./...
@@ -44,27 +44,48 @@ jobs:
           "zip_name=stand-reminder-$version-windows.zip" >> $env:GITHUB_OUTPUT
 
       - name: Build executable
-        run: go build -ldflags="-H windowsgui -X main.Version=${{ steps.meta.outputs.version }}" -o "${{ steps.meta.outputs.exe_name }}" .
+        run: go build -ldflags="-H windowsgui -X main.CurrentVersion=${{ steps.meta.outputs.version }}" -o "${{ steps.meta.outputs.exe_name }}" .
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build control center shell
+        shell: cmd
+        run: |
+          cd desktop
+          call npm ci || exit /b 1
+          call build-tauri.cmd
 
       - name: Embed application icon
         shell: pwsh
         run: .\scripts\embed-icon.ps1 -ExePath "${{ steps.meta.outputs.exe_name }}" -IconPath ".\assets\stand_reminder_black.ico"
 
       - name: Install Inno Setup
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          echo "ISCC_PATH=${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ISCC_PATH=${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" >> $env:GITHUB_ENV
 
       - name: Build installer
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}' -replace '^v', ''
-          $issPath = "setup.iss"
-          $outputDir = "dist"
-          New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-          & "$env:ISCC_PATH" ("/O$((Get-Item $outputDir).FullName)", "/DMyAppVersion=$version", $issPath)
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          & $env:ISCC_PATH "/O$((Get-Item dist).FullName)" "/DMyAppVersion=$version" setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package portable version
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: Compress-Archive -LiteralPath stand-reminder.exe, stand-reminder-desktop.exe -DestinationPath "dist/${{ steps.meta.outputs.zip_name }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -72,7 +93,9 @@ jobs:
           name: stand-reminder-${{ steps.meta.outputs.version }}-windows
           path: |
             ${{ steps.meta.outputs.exe_name }}
+            stand-reminder-desktop.exe
             dist\*-Setup.exe
+            dist\*.zip
           if-no-files-found: ignore
 
       - name: Generate changelog
@@ -108,3 +131,4 @@ jobs:
           body_path: CHANGELOG.tmp
           files: |
             dist\*-Setup.exe
+            dist\*.zip

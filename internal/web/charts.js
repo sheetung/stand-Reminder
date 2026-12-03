@@ -98,9 +98,7 @@
     panel.setAttribute('aria-busy', 'true');
     try {
       const read = async (path) => {
-        const response = await fetch(path);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await window.controlCenterRequest(path);
         if (!Array.isArray(data)) throw new Error('Expected chart data array');
         return data;
       };

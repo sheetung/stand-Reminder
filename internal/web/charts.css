@@ -1,5 +1,24 @@
-/* App charts only. The categorical slots pass the dark all-pairs check on
-   the desktop card and timeline track; the tail is a single neutral group. */
+/* Categorical slots have independently selected light and dark steps. */
+:root {
+  --control-bg: rgba(255,255,255,.04);
+  --control-bg-focus: rgba(255,255,255,.06);
+  --control-hover: rgba(255,255,255,.07);
+  --control-active: rgba(255,255,255,.12);
+  --control-border: #383b3f;
+  --scrollbar: rgba(255,255,255,.12);
+  --shadow: rgba(8,9,10,.6);
+  --error-text: #e68a5c;
+}
+:root[data-bs-theme="light"] {
+  --control-bg: #fff;
+  --control-bg-focus: #fff;
+  --control-hover: rgba(15,23,42,.06);
+  --control-active: #e3e8f0;
+  --control-border: #cbd2dc;
+  --scrollbar: rgba(15,23,42,.2);
+  --shadow: rgba(15,23,42,.14);
+  --error-text: #a43b16;
+}
 #appUsagePanel {
   position: relative;
   --charts-track: #202329;
@@ -9,6 +28,14 @@
   --charts-series-2: #199e70;
   --charts-series-other: #8b93a0;
   --charts-pattern-ink: rgba(0, 0, 0, 0.62);
+}
+:root[data-bs-theme="light"] #appUsagePanel {
+  --charts-track: #e1e0d9;
+  --charts-hover: #f0efec;
+  --charts-series-0: #2a78d6;
+  --charts-series-1: #eb6834;
+  --charts-series-2: #1baf7a;
+  --charts-series-other: #898781;
 }
 
 #appUsagePanel [data-chart-series="0"] {
@@ -216,7 +243,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--charts-track);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 38%);
+  box-shadow: 0 4px 16px var(--shadow);
   color: var(--text);
   font-size: 12px;
 }

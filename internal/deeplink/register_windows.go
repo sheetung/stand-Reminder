@@ -7,9 +7,11 @@ import (
 	"os"
 
 	"golang.org/x/sys/windows/registry"
+
+	"stand-reminder/internal/protocol"
 )
 
-const classesKeyPath = `Software\Classes\` + Scheme
+const classesKeyPath = `Software\Classes\` + protocol.Scheme
 
 func RegisterCurrentExecutable() error {
 	exePath, err := os.Executable()

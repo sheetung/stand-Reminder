@@ -29,7 +29,7 @@ func loadLocaleStrings(locale string) (map[string]string, error) {
 		return cached.(map[string]string), nil
 	}
 
-	data, err := assets.ReadFile("locales/" + name)
+	data, err := locales.ReadFile("locales/" + name)
 	if err != nil {
 		return nil, err
 	}
