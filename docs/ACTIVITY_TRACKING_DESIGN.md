@@ -138,5 +138,8 @@ internal/
 - [x] 阶段 3：锁屏/电源事件（泵消费端）+ WASAPI 音频源（手写 COM vtable，降级安全）
 - [x] 阶段 4：提醒引擎三模式（classic/smart/lenient，DetectPresence 纯函数 + 单测）
 - [x] 阶段 5：Web 控制中心升级（/api/app-usage、/api/app-timeline、应用排行+时间轴面板、活动检测设置组、locale 双语）
+- [x] 阶段 6：桌面控制中心（WebView2 原生窗口替代浏览器；Toki 风格 rail + 总览/应用/设置三视图；图表/时间轴/统计拆分为独立资源）
 
-剩余：数据保留清理的定时执行（Prune 已实现未接线）、崩溃恢复（app_meta 快照）、长时间运行稳定性实测、README 更新。
+**阶段 6 说明**：`internal/desktop` 用 `github.com/jchv/go-webview2` 的 `edge.Chromium` 在专用 STA 线程上创建宿主窗口并嵌入 WebView2，窗口过程、Resize、Focus 均在该线程执行；打开/关闭跨线程只经 `PostMessage`。托盘双击与菜单是唯一入口，不做浏览器回退（WebView2 缺失时记录日志）。页面仍是同一套本地 HTTP 服务，`/api/*` 不变；前端拆成 `desktop.js`（外壳/状态/设置）、`stats-view.js`（活动统计）、`charts.js`（应用排行/时间轴）、`desktop.css` 等，用 hash 路由在总览、应用、设置间切换。
+
+剩余：长时间运行稳定性实测、真实库切换 smart 模式、界面视觉效果确认。

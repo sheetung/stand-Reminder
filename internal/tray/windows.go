@@ -3,17 +3,21 @@
 package tray
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	appassets "stand-reminder/assets"
 	"stand-reminder/internal/deeplink"
+	"stand-reminder/internal/desktop"
 	webui "stand-reminder/internal/web"
 
 	"golang.org/x/sys/windows/registry"
@@ -158,6 +162,7 @@ type notifyIconData struct {
 
 var (
 	trayURL               string
+	controlCenter         *desktop.Window
 	trayLocale            func() string
 	trayState             func() StateInfo
 	trayIcon              uintptr
@@ -231,6 +236,7 @@ func Run(url string, localeProvider func() string, stateProvider func() StateInf
 	}
 	defer deleteTrayIcon(hwnd)
 	defer destroyTrayIcons()
+	defer closeControlCenter()
 
 	procSetTimer.Call(hwnd, trayRefreshTimerID, trayRefreshMS, 0)
 	defer procKillTimer.Call(hwnd, trayRefreshTimerID)
@@ -263,7 +269,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 		eventCode := uint32(lParam & 0xffff)
 		switch eventCode {
 		case wmLButtonDblClk, ninSelect, ninKeySelect:
-			openBrowser(trayURL)
+			openControlCenter(trayURL)
 		case wmRButtonUp, wmContextMenu:
 			showMenu(hwnd)
 		}
@@ -271,7 +277,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 	case wmCommand:
 		switch uint32(wParam & 0xffff) {
 		case menuOpen:
-			openBrowser(trayURL)
+			openControlCenter(trayURL)
 		case menuPause:
 			_ = invokeTrayAction("pause")
 		case menuResume:
@@ -480,8 +486,29 @@ func disableAutoStart() error {
 	return nil
 }
 
-func openBrowser(url string) {
-	_ = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
+func openControlCenter(url string) {
+	window := desktop.Open(url)
+	if window == controlCenter {
+		return
+	}
+	controlCenter = window
+	go func() {
+		if err := window.WaitReady(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
+			log.Printf("opening desktop control center: %v", err)
+		}
+	}()
+}
+
+func closeControlCenter() {
+	if controlCenter == nil {
+		return
+	}
+	defer func() { controlCenter = nil }()
+	select {
+	case <-controlCenter.Close():
+	case <-time.After(3 * time.Second):
+		log.Print("timed out closing desktop control center")
+	}
 }
 
 func invokeTrayAction(action string) error {
