@@ -22,39 +22,70 @@ var (
 	current *Window
 	hosts   sync.Map // HWND to its owner-thread host
 
-	user32              = windows.NewLazySystemDLL("user32.dll")
-	registerClass       = user32.NewProc("RegisterClassExW")
-	createWindow        = user32.NewProc("CreateWindowExW")
-	defWindowProc       = user32.NewProc("DefWindowProcW")
-	destroyWindow       = user32.NewProc("DestroyWindow")
-	getMessage          = user32.NewProc("GetMessageW")
-	translateMessage    = user32.NewProc("TranslateMessage")
-	dispatchMessage     = user32.NewProc("DispatchMessageW")
-	postMessage         = user32.NewProc("PostMessageW")
-	postQuitMessage     = user32.NewProc("PostQuitMessage")
-	loadCursor          = user32.NewProc("LoadCursorW")
-	getSystemMetrics    = user32.NewProc("GetSystemMetrics")
-	showWindow          = user32.NewProc("ShowWindow")
-	isIconic            = user32.NewProc("IsIconic")
-	setForegroundWindow = user32.NewProc("SetForegroundWindow")
+	user32                = windows.NewLazySystemDLL("user32.dll")
+	dwmapi                = windows.NewLazySystemDLL("dwmapi.dll")
+	registerClass         = user32.NewProc("RegisterClassExW")
+	createWindow          = user32.NewProc("CreateWindowExW")
+	defWindowProc         = user32.NewProc("DefWindowProcW")
+	destroyWindow         = user32.NewProc("DestroyWindow")
+	getMessage            = user32.NewProc("GetMessageW")
+	translateMessage      = user32.NewProc("TranslateMessage")
+	dispatchMessage       = user32.NewProc("DispatchMessageW")
+	postMessage           = user32.NewProc("PostMessageW")
+	sendMessage           = user32.NewProc("SendMessageW")
+	postQuitMessage       = user32.NewProc("PostQuitMessage")
+	loadCursor            = user32.NewProc("LoadCursorW")
+	getSystemMetrics      = user32.NewProc("GetSystemMetrics")
+	showWindow            = user32.NewProc("ShowWindow")
+	isIconic              = user32.NewProc("IsIconic")
+	setForegroundWindow   = user32.NewProc("SetForegroundWindow")
+	releaseCapture        = user32.NewProc("ReleaseCapture")
+	dwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
 
 	className = windows.StringToUTF16Ptr("StandReminderControlCenter")
 )
 
 const (
-	wmDestroy    = 0x0002
-	wmMove       = 0x0003
-	wmSize       = 0x0005
-	wmActivate   = 0x0006
-	wmClose      = 0x0010
-	wmMoving     = 0x0216
-	wmRaise      = 0x8001 // WM_APP + 1
-	swShow       = 5
-	swRestore    = 9
-	wsOverlapped = 0x00CF0000 // WS_OVERLAPPEDWINDOW
+	wmDestroy       = 0x0002
+	wmMove          = 0x0003
+	wmSize          = 0x0005
+	wmActivate      = 0x0006
+	wmGetMinMaxInfo = 0x0024
+	wmClose         = 0x0010
+	wmNcHitTest     = 0x0084
+	wmNcLButtonDown = 0x00A1
+	wmSysCommand    = 0x0112
+	wmMoving        = 0x0216
+	wmRaise         = 0x8001 // WM_APP + 1
+	swShow          = 5
+	swRestore       = 9
+	// WS_POPUP with a thick frame and min/max boxes keeps resizing, snapping and
+	// the DWM shadow, but drops the native caption: the page draws its own bar.
+	wsFrame      = 0x80000000 | 0x00040000 | 0x00010000 | 0x00020000 // POPUP|THICKFRAME|MAXBOX|MINBOX
 	idcArrow     = 32512
-	windowWidth  = 1100
-	windowHeight = 820
+	windowWidth  = 1120
+	windowHeight = 760
+	minWidth     = 880
+	minHeight    = 600
+
+	htClient      = 1
+	htCaption     = 2
+	htLeft        = 10
+	htRight       = 11
+	htTop         = 12
+	htTopLeft     = 13
+	htTopRight    = 14
+	htBottom      = 15
+	htBottomLeft  = 16
+	htBottomRight = 17
+
+	dwmwaUseImmersiveDarkMode = 20
+	dwmwcpRound               = 2
+	dwmwaBorderCornerPref     = 33
+
+	scMove     = 0xF012
+	scMinimize = 0xF020
+	scMaximize = 0xF030
 )
 
 type winMessage struct {
@@ -64,6 +95,16 @@ type winMessage struct {
 	time           uint32
 	x, y           int32
 	private        uint32
+}
+
+type point struct{ x, y int32 }
+
+type minMaxInfo struct {
+	reserved     point
+	maxSize      point
+	maxPosition  point
+	minTrackSize point
+	maxTrackSize point
 }
 
 type windowClass struct {
@@ -206,13 +247,21 @@ func (w *Window) runOnThread(url string) error {
 	height, _, _ := getSystemMetrics.Call(1) // SM_CYSCREEN
 	title := windows.StringToUTF16Ptr("Stand Reminder")
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(title)),
-		wsOverlapped, uintptr(max(0, (int(width)-windowWidth)/2)), uintptr(max(0, (int(height)-windowHeight)/2)),
+		wsFrame, uintptr(max(0, (int(width)-windowWidth)/2)), uintptr(max(0, (int(height)-windowHeight)/2)),
 		windowWidth, windowHeight, 0, 0, uintptr(instance), 0)
 	if hwnd == 0 {
 		return fmt.Errorf("create control center window: %w", err)
 	}
+	// Frameless windows lose the system caption; ask DWM for the Win11 rounded
+	// corners, dark frame and drop shadow that a native window would have.
+	dark := uintptr(1)
+	dwmSetWindowAttribute.Call(hwnd, dwmwaUseImmersiveDarkMode, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
+	corners := uintptr(dwmwcpRound)
+	dwmSetWindowAttribute.Call(hwnd, dwmwaBorderCornerPref, uintptr(unsafe.Pointer(&corners)), unsafe.Sizeof(corners))
 
 	h := &host{window: w, view: edge.NewChromium()}
+	// The page has no native caption, so it posts window commands instead.
+	h.view.MessageCallback = func(message string) { onPageMessage(hwnd, message) }
 	hosts.Store(hwnd, h)
 	defer func() {
 		if _, exists := hosts.Load(hwnd); exists {
@@ -292,6 +341,13 @@ func windowProc(hwnd, message, wParam, lParam uintptr) uintptr {
 		}
 		setForegroundWindow.Call(hwnd)
 		return 0
+	case wmGetMinMaxInfo:
+		// WS_POPUP has no minimum size; enforce one so the rail stays usable.
+		info := (*minMaxInfo)(unsafe.Pointer(lParam)) //nolint:govet // lParam is a pointer in this message
+		if info != nil {
+			info.minTrackSize = point{minWidth, minHeight}
+		}
+		return 0
 	case wmClose:
 		mu.Lock()
 		h.window.closing = true
@@ -311,4 +367,22 @@ func windowProc(hwnd, message, wParam, lParam uintptr) uintptr {
 	}
 	result, _, _ := defWindowProc.Call(hwnd, message, wParam, lParam)
 	return result
+}
+
+// onPageMessage runs window commands the frameless page posts through
+// window.chrome.webview.postMessage. Called on the window's own thread.
+func onPageMessage(hwnd uintptr, message string) {
+	switch message {
+	case "drag":
+		// Hand the move to DefWindowProc as a caption press, the standard way
+		// to drag a frameless window from a region drawn by its content.
+		releaseCapture.Call()
+		sendMessage.Call(hwnd, wmNcLButtonDown, htCaption, 0)
+	case "minimize":
+		sendMessage.Call(hwnd, wmSysCommand, scMinimize, 0)
+	case "maximize":
+		sendMessage.Call(hwnd, wmSysCommand, scMaximize, 0)
+	case "close":
+		postMessage.Call(hwnd, wmClose, 0, 0)
+	}
 }

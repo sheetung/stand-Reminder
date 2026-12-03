@@ -4,8 +4,8 @@ import vm from 'node:vm';
 
 const dir = process.argv[2] || 'internal/web';
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-const jsFiles = ['stats-view.js', 'charts.js', 'desktop.js', '2048.js'];
-const order = ['stats-view.js', 'charts.js', 'desktop.js', '2048.js'];
+const jsFiles = ['stats-view.js', 'wave-chart.js', 'charts.js', 'desktop.js', '2048.js'];
+const order = ['stats-view.js', 'wave-chart.js', 'charts.js', 'desktop.js', '2048.js'];
 const locales = Object.fromEntries(['zh', 'en'].map(l => [l, JSON.parse(fs.readFileSync(path.join(dir, 'locales', l + '.json'), 'utf8'))]));
 
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));

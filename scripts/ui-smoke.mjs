@@ -50,6 +50,8 @@ const stats = {
     if ((minutes >= 540 && minutes < 690) || (minutes >= 900 && minutes < 960)) { bar.work_seconds = 300; bar.idle_seconds = 0; }
     if (minutes >= 720 && minutes < 750) { bar.break_seconds = 300; bar.idle_seconds = 0; }
     if (minutes >= 1080 && minutes < 1110) { bar.paused_seconds = 300; bar.idle_seconds = 0; }
+    bar.total_seconds = bar.work_seconds + bar.break_seconds + bar.idle_seconds + bar.paused_seconds;
+    bar.dominant = ['work', 'break', 'paused', 'idle'].find((id) => bar[`${id}_seconds`] > 0) || '';
     return bar;
   }),
 };
@@ -96,11 +98,10 @@ try {
   const overview = await run('');
   check('overview', overview, [
     ['status chip rendered', /id="statusChip"[^>]*>计时中</],
-    ['remaining clock filled', /id="remainingValue" class="clock">19:40</],
-    ['target minutes', /id="targetMinutes">45</],
+    ['remaining clock filled', /id="remainingValue" class="display">19:40</],
     ['stats summary', /id="statsWorkValue">52m/],
-    ['stats chart rendered', /id="statsDays" class="[^"]*sv-root"/],
-    ['stats bars drawn', /sv-bars/],
+    ['today ribbon drawn', /class="wave-canvas"/],
+    ['ribbon meta', /class="wave-meta"/],
     ['nav marks overview', /data-nav="overview" aria-current="page"/],
     ['no error toast', /id="message"[^>]*hidden/],
   ]);

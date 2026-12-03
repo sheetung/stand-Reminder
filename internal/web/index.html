@@ -11,37 +11,42 @@
   <link rel="stylesheet" href="/charts.css">
   <link rel="stylesheet" href="/2048.css">
   <script defer src="/stats-view.js"></script>
+  <script defer src="/wave-chart.js"></script>
   <script defer src="/charts.js"></script>
   <script defer src="/desktop.js"></script>
   <script defer src="/2048.js"></script>
 </head>
 <body>
   <aside class="rail">
-    <div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#b5c6ff"/><path d="M6 17h5l3-9 3 12 2-6h3" fill="none" stroke="#17274c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Stand Reminder</b></div>
+    <div class="brand" data-drag><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#b5c6ff"/><path d="M6 17h5l3-9 3 12 2-6h3" fill="none" stroke="#17274c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Stand Reminder</b></div>
     <nav class="nav" aria-label="导航" data-label="navigation">
       <a href="#overview" data-nav="overview" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 5.5v5l3 1.6"/></svg><span data-i18n="overview">总览</span></a>
       <a href="#apps" data-nav="apps"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg><span data-i18n="apps">应用</span></a>
       <a href="#settings" data-nav="settings" class="settings-link"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7m4 0h3M3 14h3m4 0h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg><span data-i18n="settings">设置</span></a>
     </nav>
-    <footer class="rail-foot"><span id="statusChip" class="status-chip">—</span><a id="version" href="https://github.com/sheetung/stand-Reminder" target="_blank" rel="noreferrer"></a></footer>
+    <footer class="rail-foot"><a id="version" href="https://github.com/sheetung/stand-Reminder" target="_blank" rel="noreferrer"></a></footer>
   </aside>
   <div class="workspace">
-    <header class="toolbar"><div class="crumb"><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div><div class="toolbar-end"><time id="todayDate"></time><button id="refreshButton" type="button" data-label="btnRefresh" aria-label="刷新"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.8 7a6.3 6.3 0 1 0 .5 5M16 3.7V7.6h-4"/></svg></button></div></header>
+    <header class="toolbar" data-drag><div class="crumb"><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div><div class="toolbar-end"><time id="todayDate"></time><button id="refreshButton" type="button" data-label="btnRefresh" aria-label="刷新"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.8 7a6.3 6.3 0 1 0 .5 5M16 3.7V7.6h-4"/></svg></button><div class="win-controls" id="winControls"><button type="button" data-win="minimize" data-label="winMinimize" aria-label="最小化"><span class="dash"></span></button><button type="button" data-win="maximize" data-label="winMaximize" aria-label="最大化"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5"/></svg></button><button type="button" data-win="close" class="close" data-label="winClose" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button></div></div></header>
     <main id="content">
       <section data-page="overview" aria-labelledby="overviewTitle">
-        <h1 id="overviewTitle" data-i18n="overviewTitle">今日总览</h1>
-        <article class="session card">
-          <div class="session-main"><div><h2 class="caption" data-i18n="nextReminder">距离下次起身提醒</h2><strong id="remainingValue" class="clock">--:--</strong><div class="session-meta"><span><span data-i18n="metricAccumulated"></span> <b id="accumulatedValue">—</b></span><span><span data-i18n="metricIdleAccumulated"></span> <b id="idleValue">—</b></span></div></div>
-            <div class="dial" id="sessionDial"><div><strong id="targetMinutes">—</strong><small data-i18n="targetMinutes">目标 · 分钟</small></div></div>
-          </div>
-          <div class="action-strip"><button id="heroBreakButton" class="primary" type="button" data-i18n="btnBreak" disabled></button><button id="heroPauseButton" type="button" data-i18n="btnPause" disabled></button><button id="heroResumeButton" type="button" data-i18n="btnResume" hidden></button></div>
-          <div id="breakCard" class="break-card" hidden><div><h3 data-i18n="breakTitle"></h3><p data-i18n="breakSub"></p></div><strong id="breakTimer">10:00</strong></div>
-        </article>
+        <h1 id="overviewTitle" class="sr-only" data-i18n="overviewTitle">今日总览</h1>
+        <header class="page-head">
+          <div class="headline"><strong id="remainingValue" class="display">--:--</strong><span id="statusChip" class="tag status-chip">—</span></div>
+          <div class="headline-actions"><button id="heroBreakButton" class="btn btn-primary" type="button" data-i18n="btnBreak" disabled></button><button id="heroPauseButton" class="btn" type="button" data-i18n="btnPause" disabled></button><button id="heroResumeButton" class="btn" type="button" data-i18n="btnResume" hidden></button></div>
+        </header>
+        <p class="caption head-caption"><span data-i18n="nextReminder">距离下次起身提醒</span> · <span data-i18n="metricAccumulated"></span> <b id="accumulatedValue">—</b> · <span data-i18n="metricIdleAccumulated"></span> <b id="idleValue">—</b></p>
+        <div id="breakCard" class="break-card" hidden><div><strong data-i18n="breakTitle"></strong><span data-i18n="breakSub"></span></div><b id="breakTimer">10:00</b></div>
         <p id="notifyError" class="notice" hidden></p>
-        <article class="card stats-panel"><header class="card-head"><h2 data-i18n="activityHistory">活动统计</h2><div class="segmented"><button data-range="today" data-i18n="rangeToday" aria-pressed="true"></button><button data-range="7d" data-i18n="range7d"></button><button data-range="20d" data-i18n="range20d"></button></div></header>
-          <div class="numbers"><div><span data-i18n="statsTotalActive"></span><strong id="statsActiveValue">—</strong></div><div><span data-i18n="statsTotalWork"></span><strong id="statsWorkValue">—</strong></div><div><span data-i18n="statsTotalIdle"></span><strong id="statsIdleValue">—</strong></div><div><span data-i18n="statsTotalReminders"></span><strong id="statsReminderValue">—</strong></div></div>
+        <div class="metrics">
+          <div class="metric"><span class="caption" data-i18n="statsTotalActive"></span><strong class="metric-value" id="statsActiveValue">—</strong><span class="metric-sub" data-i18n="statsTotalActiveSub"></span></div>
+          <div class="metric"><span class="caption" data-i18n="statsTotalWork"></span><strong class="metric-value" id="statsWorkValue">—</strong><span class="metric-sub" data-i18n="statsTotalWorkSub"></span></div>
+          <div class="metric"><span class="caption" data-i18n="statsTotalIdle"></span><strong class="metric-value" id="statsIdleValue">—</strong><span class="metric-sub" data-i18n="statsTotalIdleSub"></span></div>
+          <div class="metric"><span class="caption" data-i18n="statsTotalReminders"></span><strong class="metric-value" id="statsReminderValue">—</strong><span class="metric-sub" data-i18n="statsTotalRemindersSub"></span></div>
+        </div>
+        <section class="card stats-panel"><div class="card-head"><h2 class="heading" data-i18n="activityHistory">活动统计</h2><div class="segmented"><button class="btn" data-range="today" data-i18n="rangeToday" aria-pressed="true"></button><button class="btn" data-range="7d" data-i18n="range7d"></button><button class="btn" data-range="20d" data-i18n="range20d"></button></div></div>
           <div id="statsHoverInfo"></div><div id="statsDays" class="stats-chart"></div>
-        </article>
+        </section>
       </section>
       <section id="appUsagePanel" data-page="apps" aria-labelledby="appsTitle" hidden>
         <h1 id="appsTitle" data-i18n="appUsageTitle">应用使用统计</h1><p class="intro" data-i18n="appUsageHint"></p>

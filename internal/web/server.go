@@ -37,7 +37,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
-	for _, asset := range []string{"/2048.css", "/2048.js", "/desktop.css", "/desktop.js", "/stats-view.css", "/stats-view.js", "/charts.css", "/charts.js"} {
+	for _, asset := range []string{"/2048.css", "/2048.js", "/desktop.css", "/desktop.js", "/stats-view.css", "/stats-view.js", "/wave-chart.js", "/charts.css", "/charts.js"} {
 		mux.HandleFunc(asset, s.handleStatic)
 	}
 	mux.HandleFunc("/locales/", s.handleLocale)

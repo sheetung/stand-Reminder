@@ -83,12 +83,9 @@ function renderStatus(data) {
   byId('remainingValue').textContent = formatClock(data.remaining_seconds);
   byId('accumulatedValue').textContent = formatDuration(data.accumulated_seconds);
   byId('idleValue').textContent = formatDuration(data.idle_accumulated_seconds);
-  byId('targetMinutes').textContent = data.remind_after_minutes;
-  const fraction = Math.min(1, Math.max(0, data.accumulated_seconds / Math.max(1, data.remind_after_minutes * 60)));
-  byId('sessionDial').style.setProperty('--turn', `${fraction}turn`);
   const chip = byId('statusChip');
   chip.textContent = messages[currentLang]?.status?.[data.status] || data.status;
-  chip.className = `status-chip ${data.status}`;
+  chip.className = `tag status-chip ${data.status}`;
   byId('version').textContent = data.version;
   byId('version').classList.toggle('has-update', Boolean(data.has_update));
   const stopped = data.paused || data.on_break;
@@ -96,7 +93,7 @@ function renderStatus(data) {
   byId('heroPauseButton').hidden = stopped;
   byId('heroPauseButton').disabled = !!stopped;
   byId('heroBreakButton').disabled = !!data.on_break;
-  byId('breakCard').hidden = false;
+  byId('breakCard').hidden = !data.on_break;
   breakEndsAt = Date.parse(data.break_ends_at) || 0;
   byId('breakTimer').hidden = !breakEndsAt;
   byId('breakTimer').textContent = '00:00';
@@ -174,6 +171,28 @@ byId('heroBreakButton').onclick = () => runAction('break','msgBreakStarted').cat
 byId('testButton').onclick = () => request('/api/test-notification', {}).then(() => setMessage(t('msgSent'))).catch(report);
 byId('refreshButton').onclick = () => Promise.all([refresh(),refreshPage()]).then(() => setMessage(t('msgRefreshed'))).catch(report);
 window.addEventListener('hashchange', () => { route(); if (snapshot) refreshPage().catch(report); });
+
+// Frameless window: the page owns the title bar. Inside WebView2 the host
+// handles drag and caption buttons; in a plain browser there is a native frame.
+const inWebview = Boolean(window.chrome?.webview?.postMessage);
+const postToHost = message => window.chrome.webview.postMessage(message);
+if (inWebview) document.body.classList.add('in-webview');
+for (const button of document.querySelectorAll('[data-win]')) {
+  button.onclick = () => postToHost(button.dataset.win);
+}
+for (const region of document.querySelectorAll('[data-drag]')) {
+  region.addEventListener('pointerdown', event => {
+    if (!inWebview || event.button !== 0) return;
+    const control = event.target.closest('[data-win], button, a');
+    if (control && control !== region) return;
+    postToHost('drag');
+  });
+  // Double-click on a caption toggles maximize, as it does on a native one.
+  region.addEventListener('dblclick', event => {
+    if (!inWebview || event.target !== region) return;
+    postToHost('maximize');
+  });
+}
 async function boot() {
   form.inert = true;
   [messages.zh,messages.en] = await Promise.all(['zh','en'].map(lang => request(`/locales/${lang}.json`)));

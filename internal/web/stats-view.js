@@ -366,6 +366,22 @@
     if (previous?.root === statsDays && previous.signature === signature) return;
     const old = previous?.root === statsDays && previous.range === currentRange ? previous : null;
     const focus = document.activeElement;
+    const rawBars = Array.isArray(data.bars) ? data.bars : [];
+
+    // The day is a stepped ribbon of dominant states; 7d/20d stay stacked bars.
+    if (today && typeof window.renderWave === 'function') {
+      const waveSignature = JSON.stringify([currentLang, rawBars]);
+      if (previous?.root === statsDays && previous.waveSignature === waveSignature) return;
+      const empty = statsDays.querySelector('.sv-empty');
+      statsDays.replaceChildren();
+      statsDays.classList.remove('sv-root');
+      const waves = window.renderWave(statsDays, rawBars);
+      if (!waves && !empty) statsDays.append(element('p', 'sv-empty', t('statsNoData')));
+      else if (waves) empty?.remove();
+      previous = { root: statsDays, range: currentRange, waveSignature };
+      return;
+    }
+
     const state = {
       selected: old?.chart?.buttons.find((button) => button.tabIndex === 0)?.dataset.key,
       isolated: old?.chart?.plot.dataset.isolated || '',
