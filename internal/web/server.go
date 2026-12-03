@@ -14,7 +14,7 @@ import (
 	"stand-reminder/internal/stats"
 )
 
-//go:embed index.html *.css *.js locales/*.json
+//go:embed index.html *.css *.js locales/*.json vendor/*.css vendor/fonts/*
 var assets embed.FS
 
 type Server struct {
@@ -37,7 +37,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
-	for _, asset := range []string{"/2048.css", "/2048.js", "/desktop.css", "/desktop.js", "/stats-view.css", "/stats-view.js", "/wave-chart.js", "/charts.css", "/charts.js"} {
+	for _, asset := range []string{"/2048.css", "/2048.js", "/app.css", "/desktop.js", "/stats-view.css", "/stats-view.js", "/wave-chart.js", "/charts.css", "/charts.js",
+		"/vendor/bootstrap.min.css", "/vendor/bootstrap-icons.min.css", "/vendor/fonts/bootstrap-icons.woff2", "/vendor/fonts/bootstrap-icons.woff"} {
 		mux.HandleFunc(asset, s.handleStatic)
 	}
 	mux.HandleFunc("/locales/", s.handleLocale)
@@ -97,10 +98,15 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Set appropriate content type for embedded UI assets.
-	if strings.HasSuffix(path, ".css") {
+	switch {
+	case strings.HasSuffix(path, ".css"):
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	} else if strings.HasSuffix(path, ".js") {
+	case strings.HasSuffix(path, ".js"):
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	case strings.HasSuffix(path, ".woff2"):
+		w.Header().Set("Content-Type", "font/woff2")
+	case strings.HasSuffix(path, ".woff"):
+		w.Header().Set("Content-Type", "font/woff")
 	}
 
 	w.Header().Set("Cache-Control", "public, max-age=3600")

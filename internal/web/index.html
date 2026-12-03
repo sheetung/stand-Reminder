@@ -1,12 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Stand Reminder</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/desktop.css">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/stats-view.css">
   <link rel="stylesheet" href="/charts.css">
   <link rel="stylesheet" href="/2048.css">
@@ -17,67 +19,99 @@
   <script defer src="/2048.js"></script>
 </head>
 <body>
-  <aside class="rail">
-    <div class="brand" data-drag><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#b5c6ff"/><path d="M6 17h5l3-9 3 12 2-6h3" fill="none" stroke="#17274c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>Stand Reminder</b></div>
-    <nav class="nav" aria-label="导航" data-label="navigation">
-      <a href="#overview" data-nav="overview" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 5.5v5l3 1.6"/></svg><span data-i18n="overview">总览</span></a>
-      <a href="#apps" data-nav="apps"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg><span data-i18n="apps">应用</span></a>
-      <a href="#settings" data-nav="settings" class="settings-link"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7m4 0h3M3 14h3m4 0h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg><span data-i18n="settings">设置</span></a>
+  <aside class="rail" data-drag>
+    <div class="brand"><i class="bi bi-activity"></i><span>Stand Reminder</span></div>
+    <nav class="nav nav-pills flex-column" aria-label="Navigation" data-label="navigation">
+      <a class="nav-link" href="#overview" data-nav="overview" aria-current="page"><i class="bi bi-clock"></i><span data-i18n="overview">总览</span></a>
+      <a class="nav-link" href="#apps" data-nav="apps"><i class="bi bi-grid"></i><span data-i18n="apps">应用</span></a>
+      <a class="nav-link settings-link" href="#settings" data-nav="settings"><i class="bi bi-sliders"></i><span data-i18n="settings">设置</span></a>
     </nav>
     <footer class="rail-foot"><a id="version" href="https://github.com/sheetung/stand-Reminder" target="_blank" rel="noreferrer"></a></footer>
   </aside>
   <div class="workspace">
-    <header class="toolbar" data-drag><div class="crumb"><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div><div class="toolbar-end"><time id="todayDate"></time><button id="refreshButton" type="button" data-label="btnRefresh" aria-label="刷新"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.8 7a6.3 6.3 0 1 0 .5 5M16 3.7V7.6h-4"/></svg></button><div class="win-controls" id="winControls"><button type="button" data-win="minimize" data-label="winMinimize" aria-label="最小化"><span class="dash"></span></button><button type="button" data-win="maximize" data-label="winMaximize" aria-label="最大化"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5"/></svg></button><button type="button" data-win="close" class="close" data-label="winClose" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button></div></div></header>
+    <header class="toolbar" data-drag>
+      <div class="crumb"><span data-i18n="console">控制中心</span><i aria-hidden="true">/</i><b id="pageName">总览</b></div>
+      <div class="toolbar-end">
+        <time id="todayDate"></time>
+        <button id="refreshButton" type="button" class="btn btn-sm" data-label="btnRefresh" aria-label="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+        <div class="win-controls" id="winControls">
+          <button type="button" data-win="minimize" data-label="winMinimize" aria-label="最小化"><span class="dash"></span></button>
+          <button type="button" data-win="maximize" data-label="winMaximize" aria-label="最大化"><svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" data-win="close" class="close" data-label="winClose" aria-label="关闭"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button>
+        </div>
+      </div>
+    </header>
     <main id="content">
       <section data-page="overview" aria-labelledby="overviewTitle">
-        <h1 id="overviewTitle" class="sr-only" data-i18n="overviewTitle">今日总览</h1>
+        <h1 id="overviewTitle" class="visually-hidden" data-i18n="overviewTitle">今日总览</h1>
         <header class="page-head">
-          <div class="headline"><strong id="remainingValue" class="display">--:--</strong><span id="statusChip" class="tag status-chip">—</span></div>
-          <div class="headline-actions"><button id="heroBreakButton" class="btn btn-primary" type="button" data-i18n="btnBreak" disabled></button><button id="heroPauseButton" class="btn" type="button" data-i18n="btnPause" disabled></button><button id="heroResumeButton" class="btn" type="button" data-i18n="btnResume" hidden></button></div>
+          <div class="headline"><strong id="remainingValue" class="display">--:--</strong><span id="statusChip" class="badge">—</span></div>
+          <div class="headline-actions">
+            <button id="heroBreakButton" class="btn btn-primary" type="button" data-i18n="btnBreak" disabled></button>
+            <button id="heroPauseButton" class="btn btn-outline-secondary" type="button" data-i18n="btnPause" disabled></button>
+            <button id="heroResumeButton" class="btn btn-outline-secondary" type="button" data-i18n="btnResume" hidden></button>
+          </div>
         </header>
-        <p class="caption head-caption"><span data-i18n="nextReminder">距离下次起身提醒</span> · <span data-i18n="metricAccumulated"></span> <b id="accumulatedValue">—</b> · <span data-i18n="metricIdleAccumulated"></span> <b id="idleValue">—</b></p>
-        <div id="breakCard" class="break-card" hidden><div><strong data-i18n="breakTitle"></strong><span data-i18n="breakSub"></span></div><b id="breakTimer">10:00</b></div>
-        <p id="notifyError" class="notice" hidden></p>
-        <div class="metrics">
-          <div class="metric"><span class="caption" data-i18n="statsTotalActive"></span><strong class="metric-value" id="statsActiveValue">—</strong><span class="metric-sub" data-i18n="statsTotalActiveSub"></span></div>
-          <div class="metric"><span class="caption" data-i18n="statsTotalWork"></span><strong class="metric-value" id="statsWorkValue">—</strong><span class="metric-sub" data-i18n="statsTotalWorkSub"></span></div>
-          <div class="metric"><span class="caption" data-i18n="statsTotalIdle"></span><strong class="metric-value" id="statsIdleValue">—</strong><span class="metric-sub" data-i18n="statsTotalIdleSub"></span></div>
-          <div class="metric"><span class="caption" data-i18n="statsTotalReminders"></span><strong class="metric-value" id="statsReminderValue">—</strong><span class="metric-sub" data-i18n="statsTotalRemindersSub"></span></div>
+        <p class="head-caption"><span data-i18n="nextReminder">距离下次起身提醒</span> · <span data-i18n="metricAccumulated"></span> <b id="accumulatedValue">—</b> · <span data-i18n="metricIdleAccumulated"></span> <b id="idleValue">—</b></p>
+        <div id="breakCard" class="alert alert-secondary break-card" hidden><div><strong data-i18n="breakTitle"></strong><span data-i18n="breakSub"></span></div><b id="breakTimer">10:00</b></div>
+        <p id="notifyError" class="alert alert-warning" hidden></p>
+        <div class="row g-3 metrics">
+          <div class="col-6 col-lg-3"><div class="card metric h-100"><div class="card-body"><div class="caption" data-i18n="statsTotalActive"></div><strong class="metric-value" id="statsActiveValue">—</strong><div class="metric-sub" data-i18n="statsTotalActiveSub"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card metric h-100"><div class="card-body"><div class="caption" data-i18n="statsTotalWork"></div><strong class="metric-value" id="statsWorkValue">—</strong><div class="metric-sub" data-i18n="statsTotalWorkSub"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card metric h-100"><div class="card-body"><div class="caption" data-i18n="statsTotalIdle"></div><strong class="metric-value" id="statsIdleValue">—</strong><div class="metric-sub" data-i18n="statsTotalIdleSub"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card metric h-100"><div class="card-body"><div class="caption" data-i18n="statsTotalReminders"></div><strong class="metric-value" id="statsReminderValue">—</strong><div class="metric-sub" data-i18n="statsTotalRemindersSub"></div></div></div></div>
         </div>
-        <section class="card stats-panel"><div class="card-head"><h2 class="heading" data-i18n="activityHistory">活动统计</h2><div class="segmented"><button class="btn" data-range="today" data-i18n="rangeToday" aria-pressed="true"></button><button class="btn" data-range="7d" data-i18n="range7d"></button><button class="btn" data-range="20d" data-i18n="range20d"></button></div></div>
+        <section class="card stats-panel"><div class="card-body">
+          <div class="card-head"><h2 class="heading" data-i18n="activityHistory">活动统计</h2><div class="btn-group segmented"><button class="btn btn-sm btn-outline-secondary" data-range="today" data-i18n="rangeToday" aria-pressed="true"></button><button class="btn btn-sm btn-outline-secondary" data-range="7d" data-i18n="range7d"></button><button class="btn btn-sm btn-outline-secondary" data-range="20d" data-i18n="range20d"></button></div></div>
           <div id="statsHoverInfo"></div><div id="statsDays" class="stats-chart"></div>
-        </section>
+        </div></section>
       </section>
       <section id="appUsagePanel" data-page="apps" aria-labelledby="appsTitle" hidden>
-        <h1 id="appsTitle" data-i18n="appUsageTitle">应用使用统计</h1><p class="intro" data-i18n="appUsageHint"></p>
-        <div class="timeline-wrap card"><h2 class="timeline-title" data-i18n="timelineTitle"></h2><div class="stage"><div id="appTimeline" class="track"></div><div id="appTimelineAxis" class="axis"></div></div><ul id="timelineLegend" class="legend"></ul></div>
-        <div class="card"><h2 data-i18n="appRanking">前台时长排行</h2><ul id="appUsageList" class="ranked-list"></ul></div>
+        <h1 id="appsTitle" class="heading" data-i18n="appUsageTitle">应用使用统计</h1>
+        <p class="head-caption intro" data-i18n="appUsageHint"></p>
+        <div class="card timeline-wrap"><div class="card-body"><h2 class="timeline-title" data-i18n="timelineTitle"></h2><div class="stage"><div id="appTimeline" class="track"></div><div id="appTimelineAxis" class="axis"></div></div><ul id="timelineLegend" class="legend list-inline"></ul></div></div>
+        <div class="card"><div class="card-body"><h2 class="heading" data-i18n="appRanking">前台时长排行</h2><ul id="appUsageList" class="ranked-list list-unstyled mb-0"></ul></div></div>
         <div id="timelineTip" class="tip" hidden><div class="tip-head"><span class="dot" id="tipDot"></span><span class="tip-name" id="tipName"></span><span class="tip-dur" id="tipDur"></span></div><div class="tip-sub" id="tipSub"></div></div>
       </section>
       <section data-page="settings" aria-labelledby="settingsTitle" hidden>
-        <h1 id="settingsTitle" data-i18n="settings">设置</h1>
-        <form id="configForm"><fieldset class="card"><legend data-i18n="settingsTitle"></legend><div class="fields">
-          <label><span data-i18n="labelRemindAfter"></span><input name="remind_after_minutes" type="number" min="1" required></label>
-          <label><span data-i18n="labelIdleReset"></span><input name="idle_reset_minutes" type="number" min="1" required></label>
-          <label><span data-i18n="labelCheckInterval"></span><input name="check_interval_seconds" type="number" min="1" required></label>
-        </div></fieldset>
-        <fieldset class="card"><legend data-i18n="activitySettingsTitle"></legend><div class="fields">
-          <label><span data-i18n="labelDetectionMode"></span><select name="detection_mode"><option value="classic" data-i18n="modeClassic"></option><option value="smart" data-i18n="modeSmart"></option><option value="lenient" data-i18n="modeLenient"></option></select></label>
-          <label><span data-i18n="labelIdleThreshold"></span><input name="idle_threshold_seconds" type="number" min="0" required></label>
-          <label class="toggle"><span data-i18n="labelAudioDetection"></span><input name="audio_detection_enabled" type="checkbox"></label>
-          <label class="toggle"><span data-i18n="labelMediaCompensation"></span><input name="media_compensation" type="checkbox"></label>
-          <label><span data-i18n="labelMediaCap"></span><input name="media_compensation_cap_minutes" type="number" min="1" max="480" required></label>
-        </div></fieldset>
-        <fieldset class="card"><legend data-i18n="localData"></legend><div class="fields">
-          <label class="toggle"><span data-i18n="labelAppTracking"></span><input name="app_tracking_enabled" type="checkbox"></label>
-          <label><span data-i18n="labelRetentionDays"></span><input name="data_retention_days" type="number" min="0" required></label>
-          <label class="wide"><span data-i18n="labelExcludedApps"></span><input name="excluded_apps" placeholder="spotify.exe, steam.exe"></label>
-        </div></fieldset>
-        <fieldset class="card"><legend data-i18n="notifications"></legend><div class="fields"><label class="wide"><span data-i18n="labelTitle"></span><input name="notification_title" required></label><label class="wide"><span data-i18n="labelMessage"></span><textarea name="notification_message" rows="2" required></textarea></label></div><button type="button" id="testButton" data-i18n="btnTest"></button></fieldset>
-        <div class="card language"><h2 data-i18n="language"></h2><div class="segmented"><button type="button" data-lang="zh" lang="zh-CN">中文</button><button type="button" data-lang="en" lang="en">English</button></div></div>
-        <div class="save-bar"><span id="settingsHint" data-i18n="saveHint"></span><button type="submit" id="saveButton" class="primary" data-i18n="btnSave" disabled></button></div></form>
+        <h1 id="settingsTitle" class="heading" data-i18n="settings">设置</h1>
+        <form id="configForm">
+          <fieldset class="card"><div class="card-body"><legend class="heading" data-i18n="settingsTitle"></legend>
+            <div class="fields row g-3">
+              <div class="col-md-4"><label class="form-label" for="remind_after_minutes" data-i18n="labelRemindAfter"></label><input class="form-control" id="remind_after_minutes" name="remind_after_minutes" type="number" min="1" required></div>
+              <div class="col-md-4"><label class="form-label" for="idle_reset_minutes" data-i18n="labelIdleReset"></label><input class="form-control" id="idle_reset_minutes" name="idle_reset_minutes" type="number" min="1" required></div>
+              <div class="col-md-4"><label class="form-label" for="check_interval_seconds" data-i18n="labelCheckInterval"></label><input class="form-control" id="check_interval_seconds" name="check_interval_seconds" type="number" min="1" required></div>
+            </div>
+          </div></fieldset>
+          <fieldset class="card"><div class="card-body"><legend class="heading" data-i18n="activitySettingsTitle"></legend>
+            <div class="fields row g-3">
+              <div class="col-md-6"><label class="form-label" for="detection_mode" data-i18n="labelDetectionMode"></label><select class="form-select" id="detection_mode" name="detection_mode"><option value="classic" data-i18n="modeClassic"></option><option value="smart" data-i18n="modeSmart"></option><option value="lenient" data-i18n="modeLenient"></option></select></div>
+              <div class="col-md-6"><label class="form-label" for="idle_threshold_seconds" data-i18n="labelIdleThreshold"></label><input class="form-control" id="idle_threshold_seconds" name="idle_threshold_seconds" type="number" min="0" required></div>
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="audio_detection_enabled" name="audio_detection_enabled"><label class="form-check-label" for="audio_detection_enabled" data-i18n="labelAudioDetection"></label></div></div>
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="media_compensation" name="media_compensation"><label class="form-check-label" for="media_compensation" data-i18n="labelMediaCompensation"></label></div></div>
+              <div class="col-md-6"><label class="form-label" for="media_compensation_cap_minutes" data-i18n="labelMediaCap"></label><input class="form-control" id="media_compensation_cap_minutes" name="media_compensation_cap_minutes" type="number" min="1" max="480" required></div>
+            </div>
+          </div></fieldset>
+          <fieldset class="card"><div class="card-body"><legend class="heading" data-i18n="localData"></legend>
+            <div class="fields row g-3">
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="app_tracking_enabled" name="app_tracking_enabled"><label class="form-check-label" for="app_tracking_enabled" data-i18n="labelAppTracking"></label></div></div>
+              <div class="col-md-6"><label class="form-label" for="data_retention_days" data-i18n="labelRetentionDays"></label><input class="form-control" id="data_retention_days" name="data_retention_days" type="number" min="0" required></div>
+              <div class="col-12"><label class="form-label" for="excluded_apps" data-i18n="labelExcludedApps"></label><input class="form-control" id="excluded_apps" name="excluded_apps" placeholder="spotify.exe, steam.exe"></div>
+            </div>
+          </div></fieldset>
+          <fieldset class="card"><div class="card-body"><legend class="heading" data-i18n="notifications"></legend>
+            <div class="fields row g-3">
+              <div class="col-12"><label class="form-label" for="notification_title" data-i18n="labelTitle"></label><input class="form-control" id="notification_title" name="notification_title" required></div>
+              <div class="col-12"><label class="form-label" for="notification_message" data-i18n="labelMessage"></label><textarea class="form-control" id="notification_message" name="notification_message" rows="2" required></textarea></div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary mt-3" id="testButton" data-i18n="btnTest"></button>
+          </div></fieldset>
+          <div class="card"><div class="card-body language"><h2 class="heading mb-0" data-i18n="language"></h2><div class="btn-group"><button type="button" class="btn btn-sm btn-outline-secondary" data-lang="zh" lang="zh-CN">中文</button><button type="button" class="btn btn-sm btn-outline-secondary" data-lang="en" lang="en">English</button></div></div></div>
+          <div class="save-bar"><span id="settingsHint" data-i18n="saveHint"></span><button type="submit" class="btn btn-primary" id="saveButton" data-i18n="btnSave" disabled></button></div>
+        </form>
       </section>
-    </main><div id="message" class="message" role="status" hidden></div>
+    </main>
+    <div id="message" class="message" role="status" hidden></div>
   </div>
   <div id="gameOverlay" class="game-overlay" style="display:none"><div class="game-container"><div class="game-header"><h2 class="game-title">2048</h2><div class="game-score"><div data-i18n="gameScoreLabel">Score</div><div id="gameScore">0</div></div></div><div class="game-grid-container"><div class="game-grid" id="gameGrid"></div><div class="tile-container" id="tileContainer"></div></div><div class="game-controls"><button class="game-button" id="gameNewGame" data-i18n="gameNew">New Game</button><button class="game-button" id="gameClose" data-i18n="gameClose">Close</button></div></div></div>
 </body>

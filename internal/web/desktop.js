@@ -85,7 +85,7 @@ function renderStatus(data) {
   byId('idleValue').textContent = formatDuration(data.idle_accumulated_seconds);
   const chip = byId('statusChip');
   chip.textContent = messages[currentLang]?.status?.[data.status] || data.status;
-  chip.className = `tag status-chip ${data.status}`;
+  chip.className = `badge status-chip ${data.status}`;
   byId('version').textContent = data.version;
   byId('version').classList.toggle('has-update', Boolean(data.has_update));
   const stopped = data.paused || data.on_break;

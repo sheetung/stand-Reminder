@@ -38,7 +38,7 @@ for (const key of [...htmlKeys, ...labelKeys]) {
 for (const lang of ['zh', 'en']) {
   for (const key of labelKeys) if (!(key in locales[lang])) fail(`locale ${lang} missing data-label key ${key}`);
 }
-for (const file of ['desktop.css', 'stats-view.css', 'charts.css', '2048.css']) {
+for (const file of ['app.css', 'stats-view.css', 'charts.css', '2048.css']) {
   const css = fs.readFileSync(path.join(dir, file), 'utf8');
   let depth = 0;
   for (const ch of css.replace(/\/\*[\s\S]*?\*\//g, '')) { if (ch === '{') depth++; else if (ch === '}') depth--; if (depth < 0) break; }
