@@ -4,8 +4,8 @@ package tray
 
 import (
 	"fmt"
+	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -14,6 +14,7 @@ import (
 
 	appassets "stand-reminder/assets"
 	"stand-reminder/internal/deeplink"
+	"stand-reminder/internal/desktop"
 	webui "stand-reminder/internal/web"
 
 	"golang.org/x/sys/windows/registry"
@@ -157,7 +158,6 @@ type notifyIconData struct {
 }
 
 var (
-	trayURL               string
 	trayLocale            func() string
 	trayState             func() StateInfo
 	trayIcon              uintptr
@@ -178,11 +178,10 @@ type StateInfo struct {
 	Paused             bool
 }
 
-func Run(url string, localeProvider func() string, stateProvider func() StateInfo) error {
+func Run(localeProvider func() string, stateProvider func() StateInfo) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	trayURL = url
 	trayLocale = localeProvider
 	trayState = stateProvider
 	trayIcons = loadTrayIcons()
@@ -263,7 +262,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 		eventCode := uint32(lParam & 0xffff)
 		switch eventCode {
 		case wmLButtonDblClk, ninSelect, ninKeySelect:
-			openBrowser(trayURL)
+			openControlCenter()
 		case wmRButtonUp, wmContextMenu:
 			showMenu(hwnd)
 		}
@@ -271,7 +270,7 @@ func wndProc(hwnd, msgID, wParam, lParam uintptr) uintptr {
 	case wmCommand:
 		switch uint32(wParam & 0xffff) {
 		case menuOpen:
-			openBrowser(trayURL)
+			openControlCenter()
 		case menuPause:
 			_ = invokeTrayAction("pause")
 		case menuResume:
@@ -480,12 +479,16 @@ func disableAutoStart() error {
 	return nil
 }
 
-func openBrowser(url string) {
-	_ = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url).Start()
+// openControlCenter shows the desktop control center. The Tauri shell is
+// single-instance, so a click while it is already open raises its window.
+func openControlCenter() {
+	if err := desktop.Open(); err != nil {
+		log.Printf("opening desktop control center: %v", err)
+	}
 }
 
 func invokeTrayAction(action string) error {
-	return deeplink.ForwardAction(trayURL, action)
+	return deeplink.ForwardAction(action)
 }
 
 func actionMenuFlags(enabled bool) uintptr {

@@ -115,12 +115,17 @@ func Open(dbPath string) (*Store, config.Config, error) {
 		_ = db.Close()
 		return nil, config.Config{}, err
 	}
+	if err := store.migrate(); err != nil {
+		_ = db.Close()
+		return nil, config.Config{}, err
+	}
 
 	cfg, err := store.LoadConfig()
 	if err != nil {
 		_ = db.Close()
 		return nil, config.Config{}, err
 	}
+	store.loadExtendedSettings(&cfg)
 
 	return store, cfg, nil
 }
@@ -202,19 +207,20 @@ func (s *Store) initSchema() error {
 
 func (s *Store) LoadConfig() (config.Config, error) {
 	row := s.db.QueryRow(`
-		SELECT remind_after_minutes, idle_reset_minutes, check_interval_seconds, notification_title, notification_message
+		SELECT remind_after_minutes, idle_reset_minutes, check_interval_seconds, notification_title, notification_message, theme
 		FROM app_settings
 		WHERE id = 1
 	`)
 
-	cfg := config.Config{}
-	if err := row.Scan(&cfg.RemindAfterMinutes, &cfg.IdleResetMinutes, &cfg.CheckIntervalSeconds, &cfg.NotificationTitle, &cfg.NotificationMessage); err != nil {
+	cfg := config.Default()
+	if err := row.Scan(&cfg.RemindAfterMinutes, &cfg.IdleResetMinutes, &cfg.CheckIntervalSeconds, &cfg.NotificationTitle, &cfg.NotificationMessage, &cfg.Theme); err != nil {
 		return config.Config{}, fmt.Errorf("load config from sqlite: %w", err)
 	}
 
 	if err := cfg.Validate(); err != nil {
 		return config.Config{}, err
 	}
+	s.loadExtendedSettings(&cfg)
 
 	return cfg, nil
 }
@@ -260,9 +266,10 @@ func (s *Store) SaveConfig(cfg config.Config) error {
 			check_interval_seconds = ?,
 			notification_title = ?,
 			notification_message = ?,
+			theme = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = 1
-	`, cfg.RemindAfterMinutes, cfg.IdleResetMinutes, cfg.CheckIntervalSeconds, cfg.NotificationTitle, cfg.NotificationMessage)
+	`, cfg.RemindAfterMinutes, cfg.IdleResetMinutes, cfg.CheckIntervalSeconds, cfg.NotificationTitle, cfg.NotificationMessage, config.NormalizeTheme(cfg.Theme))
 	if err != nil {
 		return fmt.Errorf("save config to sqlite: %w", err)
 	}

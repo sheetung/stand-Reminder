@@ -679,10 +679,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (breakCard) {
     const gameButton = document.createElement('button');
     gameButton.className = 'quick-secondary';
-    gameButton.textContent = 'Play 2048';
-    gameButton.style.marginTop = '10px';
-    gameButton.style.display = 'block';
-    gameButton.style.width = '100%';
+    gameButton.type = 'button';
+    gameButton.dataset.i18n = 'gamePlay';
+    gameButton.textContent = document.documentElement.lang.startsWith('zh') ? '玩 2048' : 'Play 2048';
     gameButton.addEventListener('click', () => {
       const gameOverlay = document.getElementById('gameOverlay');
       if (gameOverlay) {

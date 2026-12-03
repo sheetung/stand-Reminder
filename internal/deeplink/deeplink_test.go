@@ -1,19 +1,14 @@
 package deeplink
 
-import "testing"
+import (
+	"testing"
 
-func TestParseActionArg(t *testing.T) {
-	action, ok := ParseActionArg([]string{"standreminder://action?action=break"})
-	if !ok {
-		t.Fatal("expected deeplink action to be detected")
-	}
-	if action != "break" {
-		t.Fatalf("expected action break, got %q", action)
-	}
-}
+	"stand-reminder/internal/protocol"
+)
 
-func TestParseActionArgIgnoresNormalArgs(t *testing.T) {
-	if action, ok := ParseActionArg([]string{"--version"}); ok || action != "" {
-		t.Fatalf("expected no action, got %q", action)
+func TestOpenActionUsesDesktopProtocol(t *testing.T) {
+	action, ok := protocol.ParseActionArg([]string{protocol.OpenURL})
+	if !ok || action != "open" {
+		t.Fatalf("expected desktop open action, got %q", action)
 	}
 }

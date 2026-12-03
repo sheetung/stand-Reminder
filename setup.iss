@@ -3,7 +3,7 @@
 
 #define MyAppName "Stand Reminder"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.7.1"
+  #define MyAppVersion "0.8.0"
 #endif
 #define MyAppPublisher "sheetung"
 #define MyAppURL "https://github.com/sheetung/stand-Reminder"
@@ -35,6 +35,7 @@ Name: "startup"; Description: "&Launch at Windows startup"; GroupDescription: "A
 
 [Files]
 Source: "stand-reminder.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stand-reminder-desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\stand_reminder_black.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -51,3 +52,4 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [UninstallRun]
 Filename: "taskkill"; Parameters: "/f /im stand-reminder.exe"; Flags: runhidden
+Filename: "taskkill"; Parameters: "/f /im stand-reminder-desktop.exe"; Flags: runhidden

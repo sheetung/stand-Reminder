@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"stand-reminder/internal/deeplink"
+	"stand-reminder/internal/protocol"
 )
 
 const (
@@ -38,7 +38,16 @@ func (n *WindowsNotifier) SetLocale(locale string) {
 	n.locale = locale
 }
 
+// EnsureShortcut registers the AppUserModelID once at startup and refreshes a
+// stale portable executable target before any notification is needed.
+func (n *WindowsNotifier) EnsureShortcut() error {
+	return n.ensureShortcut()
+}
+
 func (n *WindowsNotifier) Notify(title, message string) error {
+	if err := n.ensureShortcut(); err != nil {
+		return fmt.Errorf("notification shortcut: %w", err)
+	}
 	return n.showToast(title, message)
 }
 
@@ -69,6 +78,9 @@ $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($template)
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appID)
+if ($notifier.Setting -ne 'Enabled') {
+    throw "Windows notifications are disabled for this application (setting: $($notifier.Setting))."
+}
 $notifier.Show($toast)
 `)
 
@@ -77,8 +89,8 @@ $notifier.Show($toast)
 		"STAND_TITLE":           title,
 		"STAND_MESSAGE":         message,
 		"STAND_OPEN_URL":        n.openURL,
-		"STAND_ACTION_SNOOZE":   deeplink.ActionURL("snooze"),
-		"STAND_ACTION_BREAK":    deeplink.ActionURL("break"),
+		"STAND_ACTION_SNOOZE":   protocol.ActionURL("snooze"),
+		"STAND_ACTION_BREAK":    protocol.ActionURL("break"),
 		"STAND_BTN_SNOOZE":      n.localizedBtnSnooze(),
 		"STAND_BTN_BREAK":       n.localizedBtnBreak(),
 		"STAND_BTN_OPEN_CENTER": n.localizedBtnOpenCenter(),

@@ -1,0 +1,308 @@
+/* Categorical slots have independently selected light and dark steps. */
+:root {
+  --control-bg: rgba(255,255,255,.04);
+  --control-bg-focus: rgba(255,255,255,.06);
+  --control-hover: rgba(255,255,255,.07);
+  --control-active: rgba(255,255,255,.12);
+  --control-border: #383b3f;
+  --scrollbar: rgba(255,255,255,.12);
+  --shadow: rgba(8,9,10,.6);
+  --error-text: #e68a5c;
+}
+:root[data-bs-theme="light"] {
+  --control-bg: #fff;
+  --control-bg-focus: #fff;
+  --control-hover: rgba(15,23,42,.06);
+  --control-active: #e3e8f0;
+  --control-border: #cbd2dc;
+  --scrollbar: rgba(15,23,42,.2);
+  --shadow: rgba(15,23,42,.14);
+  --error-text: #a43b16;
+}
+#appUsagePanel {
+  position: relative;
+  --charts-track: #202329;
+  --charts-hover: #1b1e24;
+  --charts-series-0: #3987e5;
+  --charts-series-1: #d95926;
+  --charts-series-2: #199e70;
+  --charts-series-other: #8b93a0;
+  --charts-pattern-ink: rgba(0, 0, 0, 0.62);
+}
+:root[data-bs-theme="light"] #appUsagePanel {
+  --charts-track: #e1e0d9;
+  --charts-hover: #f0efec;
+  --charts-series-0: #2a78d6;
+  --charts-series-1: #eb6834;
+  --charts-series-2: #1baf7a;
+  --charts-series-other: #898781;
+}
+
+#appUsagePanel [data-chart-series="0"] {
+  --chart-ink: var(--charts-series-0);
+  --chart-pattern: repeating-linear-gradient(45deg, transparent 0 3px, var(--charts-pattern-ink) 3px 5px);
+}
+
+#appUsagePanel [data-chart-series="1"] {
+  --chart-ink: var(--charts-series-1);
+  --chart-pattern: repeating-linear-gradient(135deg, transparent 0 3px, var(--charts-pattern-ink) 3px 5px);
+}
+
+#appUsagePanel [data-chart-series="2"] {
+  --chart-ink: var(--charts-series-2);
+  --chart-pattern: repeating-linear-gradient(45deg, transparent 0 6px, var(--charts-pattern-ink) 6px 8px);
+}
+
+#appUsagePanel [data-chart-series="other"] {
+  --chart-ink: var(--charts-series-other);
+  --chart-pattern: repeating-linear-gradient(135deg, transparent 0 6px, var(--charts-pattern-ink) 6px 8px);
+}
+
+#appUsagePanel .ranked-list,
+#appUsagePanel .legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+#appUsagePanel .ranked-list {
+  display: grid;
+  gap: 2px;
+}
+
+#appUsagePanel .charts-rank-button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 10px minmax(0, 1fr) minmax(42px, 26%) auto;
+  grid-template-areas: 'dot name bar duration' '. detail detail detail';
+  align-items: center;
+  gap: 3px 10px;
+  padding: 7px 8px;
+  min-height: 40px;
+  text-align: start;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  transform: none;
+}
+
+#appUsagePanel .charts-rank-button:is(:hover, :focus-visible, [data-chart-active]) {
+  background: var(--charts-hover);
+}
+
+#appUsagePanel .charts-rank-button:focus-visible,
+#appUsagePanel .charts-data summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#appUsagePanel .app-dot { grid-area: dot; }
+#appUsagePanel .app-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+#appUsagePanel .duration { grid-area: duration; text-align: end; white-space: nowrap; }
+#appUsagePanel .detail { grid-area: detail; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+#appUsagePanel .charts-ink,
+#appUsagePanel .seg::before,
+#appUsagePanel #tipDot {
+  background-color: var(--chart-ink);
+  background-image: var(--charts-texture, none);
+}
+
+#appUsagePanel .app-dot,
+#appUsagePanel .legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+#appUsagePanel .bar-track {
+  grid-area: bar;
+  display: block;
+  height: 8px;
+  background: var(--charts-track);
+  border-radius: 0 4px 4px 0;
+}
+
+#appUsagePanel .bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+
+#appUsagePanel .timeline-title { margin: 0 0 12px; }
+
+#appUsagePanel .track {
+  position: relative;
+  height: 36px;
+  background: var(--charts-track);
+  border-radius: 6px;
+}
+
+#appUsagePanel .track.empty {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  height: auto;
+  padding: 6px 8px;
+}
+
+#appUsagePanel .caption,
+#appUsagePanel .charts-empty,
+#appUsagePanel .charts-load-error {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#appUsagePanel .charts-load-error { margin: 0 0 12px; }
+#appUsagePanel .track.empty + .axis,
+#appUsagePanel .legend:empty { display: none; }
+
+#appUsagePanel .seg,
+#appUsagePanel .seg:hover:not(:disabled) {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px; /* Same-minute events still have a visible mark. */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+}
+
+#appUsagePanel .seg::before {
+  content: '';
+  position: absolute;
+  inset: 7px 1px;
+  min-width: 1px;
+  border-radius: 4px;
+}
+
+/* Passive intervals have a shorter mark rather than a second series hue. */
+#appUsagePanel .seg.audio::before { inset-block: 12px; }
+#appUsagePanel .seg[data-chart-active]::before { filter: brightness(1.15); }
+
+#appUsagePanel .seg:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#appUsagePanel .charts-segment-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  visibility: hidden;
+  white-space: nowrap;
+  padding: 0 4px;
+  line-height: 1.3;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+#appUsagePanel .charts-segment-label.fits { visibility: visible; }
+
+#appUsagePanel .axis {
+  position: relative;
+  margin-top: 5px;
+  min-height: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#appUsagePanel .axis span { position: absolute; top: 3px; transform: translateX(-50%); }
+#appUsagePanel .axis span:first-child { transform: none; }
+#appUsagePanel .axis span:last-child { transform: translateX(-100%); }
+
+#appUsagePanel .legend { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+
+#appUsagePanel .legend li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#appUsagePanel #timelineTip {
+  position: absolute;
+  z-index: 3;
+  min-width: min(160px, 100%);
+  max-width: min(320px, calc(100% - 16px));
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--charts-track);
+  box-shadow: 0 4px 16px var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+}
+
+#appUsagePanel .tip-head { display: flex; align-items: center; gap: 7px; }
+#appUsagePanel .tip-head .dot { width: 10px; height: 3px; border-radius: 1px; flex: none; }
+#appUsagePanel .tip-name { color: var(--muted); overflow-wrap: anywhere; }
+#appUsagePanel .tip-dur { margin-inline-start: auto; font-weight: 650; white-space: nowrap; }
+#appUsagePanel .tip-sub { margin-top: 3px; color: var(--muted); overflow-wrap: anywhere; }
+
+#appUsagePanel .charts-data summary { cursor: pointer; color: var(--text); font-weight: 600; }
+#appUsagePanel .charts-data > div { overflow: auto; margin-top: 14px; }
+
+#appUsagePanel .charts-data table {
+  border-collapse: collapse;
+  width: 100%;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#appUsagePanel .charts-data :is(caption, th, td) { padding: 6px 8px; text-align: start; }
+#appUsagePanel .charts-data caption { font-weight: 650; }
+#appUsagePanel .charts-data :is(th, td) { border-bottom: 1px solid var(--border); }
+#appUsagePanel .charts-data thead th,
+#appUsagePanel .charts-table-note { color: var(--muted); }
+#appUsagePanel .charts-data tbody th { font-weight: 500; overflow-wrap: anywhere; }
+#appUsagePanel .charts-table-note { margin-top: 8px; font-size: 12px; }
+
+@media (max-width: 460px) {
+  #appUsagePanel .charts-rank-button {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    grid-template-areas: 'dot name duration' '. bar bar' '. detail detail';
+  }
+}
+
+@media (forced-colors: active), print {
+  #appUsagePanel [data-chart-series] { --charts-texture: var(--chart-pattern); }
+  #appUsagePanel .charts-ink,
+  #appUsagePanel .seg::before,
+  #appUsagePanel #tipDot { print-color-adjust: exact; }
+}
+
+@media (forced-colors: active) {
+  #appUsagePanel {
+    --charts-series-0: Canvas;
+    --charts-series-1: Canvas;
+    --charts-series-2: Canvas;
+    --charts-series-other: Canvas;
+    --charts-pattern-ink: CanvasText;
+  }
+
+  #appUsagePanel .charts-ink,
+  #appUsagePanel .seg::before,
+  #appUsagePanel #tipDot {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  #appUsagePanel :is(.seg, .charts-rank-button, .charts-data summary):focus-visible { outline-color: Highlight; }
+}

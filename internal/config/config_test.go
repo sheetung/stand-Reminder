@@ -51,6 +51,25 @@ func TestValidateRejectsEmptyMessage(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsUnknownTheme(t *testing.T) {
+	cfg := Default()
+	cfg.Theme = "blue"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("expected validation error for unknown theme")
+	}
+}
+
+func TestNormalizeThemeDefaultsToSystem(t *testing.T) {
+	if got := NormalizeTheme(""); got != "system" {
+		t.Fatalf("empty theme = %q, want system", got)
+	}
+	for _, theme := range ValidThemes {
+		if got := NormalizeTheme(theme); got != theme {
+			t.Fatalf("theme %q normalized to %q", theme, got)
+		}
+	}
+}
+
 func TestValidateAcceptsValidConfig(t *testing.T) {
 	cfg := Config{
 		RemindAfterMinutes:   30,

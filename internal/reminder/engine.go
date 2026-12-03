@@ -24,6 +24,12 @@ type UpdateResult struct {
 	Accumulated         time.Duration
 	PreviousAccumulated time.Duration
 	Remaining           time.Duration
+	// Worked is how long this update contributes to work-time statistics.
+	// It is zero for idle and idle_reset, and elapsed for active and
+	// reminder_triggered (time spent responding to a reminder is still work).
+	Worked time.Duration
+	// Idled is how long this update contributes to idle-time statistics.
+	Idled time.Duration
 }
 
 type Engine struct {
@@ -52,7 +58,22 @@ func (e *Engine) CheckInterval() time.Duration {
 	return e.checkInterval
 }
 
-func (e *Engine) Update(idle time.Duration) UpdateResult {
+// Update advances the state machine given the user's current idle duration and
+// the elapsed time since the previous update. Using the measured elapsed value
+// instead of the configured check interval keeps accumulation correct when a
+// tick runs late (system stall, sleep resume) — the old fixed-interval drift.
+//
+// Elapsed is clamped to a multiple of the check interval at most; a tick that
+// arrives after sleep therefore counts at most one interval rather than hours
+// of suspend, which the caller handles via resume events.
+func (e *Engine) Update(idle time.Duration, elapsed time.Duration) UpdateResult {
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	if max := e.checkInterval; elapsed > max {
+		elapsed = max
+	}
+
 	if idle >= e.idleReset {
 		previous := e.accumulated
 		e.accumulated = 0
@@ -60,10 +81,11 @@ func (e *Engine) Update(idle time.Duration) UpdateResult {
 			return UpdateResult{
 				State:               StateIdleReset,
 				PreviousAccumulated: previous,
+				Idled:               elapsed,
 			}
 		}
 
-		return UpdateResult{State: StateIdle}
+		return UpdateResult{State: StateIdle, Idled: elapsed}
 	}
 
 	if idle >= e.pauseAfter {
@@ -76,16 +98,18 @@ func (e *Engine) Update(idle time.Duration) UpdateResult {
 			State:       StatePaused,
 			Accumulated: e.accumulated,
 			Remaining:   remaining,
+			Idled:       elapsed,
 		}
 	}
 
-	e.accumulated += e.checkInterval
+	e.accumulated += elapsed
 	if e.accumulated >= e.remindAfter {
 		previous := e.accumulated
 		e.accumulated = 0
 		return UpdateResult{
 			State:               StateReminderTriggered,
 			PreviousAccumulated: previous,
+			Worked:              elapsed,
 		}
 	}
 
@@ -98,6 +122,6 @@ func (e *Engine) Update(idle time.Duration) UpdateResult {
 		State:       StateActive,
 		Accumulated: e.accumulated,
 		Remaining:   remaining,
+		Worked:      elapsed,
 	}
 }
-

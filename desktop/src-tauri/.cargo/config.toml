@@ -1,0 +1,9 @@
+# Keep Cargo's build output out of the Go module.
+#
+# The Go tool walks every directory under the module root looking for
+# packages, and Cargo's `target/` directory contains generated `.go` files
+# that are not valid Go. A directory whose name starts with `_` is ignored
+# by the go tool, so the Rust build artifacts stay out of `go build ./...`
+# while remaining next to the project.
+[build]
+target-dir = "_target"
